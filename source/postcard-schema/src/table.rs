@@ -1,49 +1,122 @@
 //! Schema tables: flat, interned schemas
 //!
-//! A schema table holds the same information as one or more [`DataModelType`]s,
-//! with no references. Each distinct type is stored once, as a node, and nodes
-//! refer to the types they contain by index. Every name is interned into one
-//! string. A table is an ordinary, non-recursive type, which implements
-//! postcard-schema's `Schema` trait, as well as serde's `Serialize` and
-//! `Deserialize` traits.
+//! `DataModelType` schemas store schemas efficiently as recursive references,
+//! which works great as consts/in-memory, it's not a great form for sending
+//! over the wire.
 //!
-//! Each node comes after all of the nodes it refers to, so following an index
-//! always points backwards, and a table can't contain a cycle. The roots are
-//! the node indices of the types the table was built from.
+//! Older versions of `postcard-schema` would just serialize these recursively,
+//! which meant that nested types, or arrays of types, would send the same data
+//! over and over and over.
 //!
-//! A table has two forms:
+//! Schema tables store the same data, but in a different form.
 //!
-//! * [`SchemaTable`], built at compile time with [`schema_table!`]. It stores
-//!   its lists of children, variants and fields in arrays of their own,
-//!   referred to by [`Span`]s, so that equal lists are stored once.
-//! * [`OwnedSchemaTable`], with the `alloc` or `std` feature, which is how a
-//!   table is received, validated and decoded. Its nodes hold their lists
-//!   directly, as the encoding does.
+//! Tables contain various arrays of building blocks that make up a schema, and
+//! allow types to refer to other pieces by index or spans. These lists are
+//! de-duplicated, so even if many types contain the same sub-type, that
+//! sub-type only shows up in the list once.
 //!
-//! Both have the same encoding and the same schema. In the encoding, each node
-//! holds its own variants, fields and tuple elements.
+//! Each type comes after all of the types it refers to, so following an index
+//! always points backwards, and a table can't contain a cycle.
 //!
-//! Deserializing an [`OwnedSchemaTable`] validates it. [`RawOwnedSchemaTable`]
-//! is a table that may not be valid, such as one built by hand.
-//! [`TableLimits`] bounds the schemas that decoding a table, or building one at
-//! runtime, can produce. The nodes, and the lists and names they refer to, are
-//! in [`node`].
+//! Schema tables can be built at compile time with the `schema_table!` macro.
 //!
-//! [`schema_table_bytes!`] goes one step further, and serializes the table in
-//! the postcard format as a byte array at compile time, so it can be sent with
-//! no work at runtime.
+//! Deserializing a schema table requires `alloc`/`std`, and can be deserialized
+//! as the [`RawOwnedSchemaTable`] type (which only deserializes, but doesn't
+//! validate the contents), and can be converted into an [`OwnedSchemaTable`]
+//! type by calling [`RawOwnedSchemaTable`]. This can also be done in a single
+//! step by adding a `#[serde(try_from = "RawOwnedSchemaTable")]` annotation.
+//!
+//! ## A worked example
+//!
+//! It's probably easier to show how this works. This example builds a table of
+//! two types: `Read`, and `Option<Read>`. The built tables are shown both as a
+//! `SchemaTable`, as well as the serialized form of that table that would be
+//! sent over the wire.
+//!
+//! ```
+//! # #[cfg(all(feature = "derive", feature = "std"))] {
+//! use postcard_schema::{
+//!     schema_table, schema_table_bytes, OwnedSchemaTable, Schema,
+//! };
+//!
+//! #[derive(Schema)]
+//! struct Read {
+//!     channel: u8,
+//! }
+//!
+//! // Built at compile time
+//! let table = schema_table!(Read, Option<Read>);
+//!
+//! // let table = SchemaTable {
+//! //    version: 1,
+//! //    // "roots" are the types that were passed to `schema_table!`
+//! //    roots: [1, 2],
+//! //    nodes: [
+//! //        // node 0
+//! //        U8,
+//! //        // node 1
+//! //        Struct {
+//! //            // Struct Name - `names[0..][..4]`: "Read"
+//! //            name: NameRef { offset: 0, len: 4 },
+//! //            // Struct fields: `fields[0..][..1]`: `[0]`
+//! //            data: Struct( Span { start: 0, len: 1 } ),
+//! //        },
+//! //        // node 2
+//! //        Option(1),
+//! //    ],
+//! //    children: [],
+//! //    variants: [],
+//! //    fields: [
+//! //        // field 0
+//! //        TableField {
+//! //            // Field Name - `names[4..][..7]`: "channel"
+//! //            name: NameRef { offset: 4, len: 7 },
+//! //            // Field Type - `node[0]`: `U8`
+//! //            ty: 0,
+//! //        },
+//! //    ],
+//! //    names: b"Readchannel",
+//! // };
+//!
+//! // Built and serialized at compile time
+//! const BYTES: &[u8] = schema_table_bytes!(Read, Option<Read>).as_slice();
+//! // const BYTES: &[u8] = &[
+//! //     01,                 // Version: 1
+//! //     02,                 // `roots` length: 2
+//! //         01, 02,         // `roots`: [1, 2]
+//! //     03,                 // `nodes` length: 3
+//! //         02,             // `TableNode::U8`
+//! //         15,             // `TableNode::Struct`
+//! //             00, 04,     //   `name`: `names[0..][..4]` - "Read"
+//! //             03, 01,     //   `data`: `TableData::Struct`, length: 1
+//! //                 04, 07, //     `name`: `names[4..][..7]` - "channel"
+//! //             00,         //     `ty`: `nodes[0]` - `U8`
+//! //         10,             // `TableNode::Option`
+//! //             01,         //   `.0`: `nodes[1]` - `struct Read`
+//! //     0B,                 // `names` length: 11
+//! //         52, 65, 61, 64, // b"Read"
+//! //         63, 68, 61, 6E, // b"chan"
+//! //         6E, 65, 6C      // b"nel"
+//! // ];
+//! # }
+//! ```
 //!
 //! # Naming a table's type
 //!
-//! [`schema_table!`] evaluates to a table, so it can't name the table's type,
-//! which depends on the lengths of the table. A `static`, or a type that hold
-//! a table, needs the type written out. [`impl_schema_table!`] builds the table
-//! into associated consts of a type you give it, and [`schema_table_type!`]
-//! names the type of that table:
+//! In order to work at const-time, [`schema_table!`] does lots of shenanigans
+//! to calculate the right array lengths, since we don't yet have things like
+//! `Vec` at const time. This means that naming the specific type (which has a
+//! lot of const-generic array lengths) is challenging.
+//!
+//! We provide the [`impl_schema_table!`] and [`schema_table_type!`] macros as
+//! workarounds for when it is necessary to name a table's type in const/static
+//! type positions:
 //!
 //! ```
 //! use postcard_schema::{impl_schema_table, schema_table, schema_table_type};
 //!
+//! // helper type that gets associated const info `impl`'d onto it by the
+//! // `impl_schema_table!` macro
 //! struct Helper;
 //! impl_schema_table!(Helper, u8, Option<u8>);
 //!

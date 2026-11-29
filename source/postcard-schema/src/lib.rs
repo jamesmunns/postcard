@@ -3,20 +3,22 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 //! # Postcard Schema
 //!
-//! Schemas and keys for types sent with [postcard].
+//! Schemas and keys for types sent with [postcard]. See the
+//! [postcard-schema specification] for more details.
 //!
-//! A schema ([`DataModelType`](schema::DataModelType)) describes a type the way
-//! serde sees it: the calls its `Serialize` implementation makes, with the
-//! names of fields and variants and any maximum lengths. The [`Schema`] trait
-//! gives a type's schema as a constant, built at compile time without
-//! allocating, and `#[derive(Schema)]` implements the [`Schema`] trait for
-//! types.
+//! A schema ([`DataModelType`]) is a description of how a type is serialized
+//! or deserialized by `serde`. The [`Schema`] trait holds a type's schema as an
+//! associated constant, built at compile time.
 //!
-//! A [`Key`] is an 8-byte hash of a list of strings and schemas, such
-//! as a method name and the schemas of its request and response. Two programs
-//! that compute the same key from their own types can cheaply check that they
-//! agree on those types, without exchanging the schemas. A key is not a
-//! security boundary: what is received still needs to be validated.
+//! `#[derive(Schema)]` can be used to implement the [`Schema`] trait for types.
+//!
+//! A [`Key`] is an 8-byte compile time hash of [`key::Item`]s, which can
+//! include strings and type schemas. These keys can be used to cross-check that
+//! two applications have a common understanding of types, or be used to assign
+//! unique "method" IDs in a deterministic way.
+//!
+//! A matching key should not be considered a security boundary. It is built
+//! from a non-cryptographic hash, and can easily be falsified.
 //!
 //! ```rust
 //! # #[cfg(feature = "derive")] {
@@ -35,28 +37,43 @@
 //! ```
 //!
 //! With the `alloc` or `std` feature, the `Owned*` types in [`schema`] hold a
-//! schema built at runtime, such as one received from a peer, and
-//! [`Key::new_owned`] computes their keys.
+//! schema built at runtime, such as one received over the wire, and
+//! [`Key::new_owned`] can be used to compute keys from `Owned*` types.
 //!
-//! Schemas are sent as a [schema table](table): an ordinary type,
-//! holding one or more schemas with each part stored once. [`schema_table!`]
-//! builds a schema table at compile time, and [`schema_table_bytes!`]
-//! builds its postcard encoding at compile time. With the `alloc` or `std`
-//! feature, [`OwnedSchemaTable`] can be used
-//! to build or receive one at runtime, and `decode` converts a table back into
-//! schemas.
+//! ## Serializing Schemas
+//!
+//! One or more schemas can be sent over the wire as a [schema table](table).
+//!
+//! Schema tables de-duplicate common fragments (sub types, strings, etc.), and
+//! implement the `Serialize` and `Schema` traits.
+//!
+//! The [`schema_table!`] macro can be used to build a schema table at compile
+//! time, and the [`schema_table_bytes!`] macro builds the schema table AND
+//! serializes it to its postcard encoding at compile time.
+//!
+//! With the `alloc` or `std` feature enabled, the [`OwnedSchemaTable`] can be
+//! `Deserialize`d from wire data, and turned back into an array of schemas
+//! using the [`OwnedSchemaTable::decode()`] method.
 //!
 //! ```rust
 //! # #[cfg(all(feature = "derive", feature = "std"))] {
-//! use postcard_schema::{schema_table, OwnedSchemaTable, Schema};
+//! use postcard_schema::{
+//!     schema_table, schema_table_bytes, OwnedSchemaTable, Schema,
+//! };
 //!
 //! #[derive(Schema)]
 //! struct Read {
 //!     channel: u8,
 //! }
 //!
-//! // Built at compile time, and sent as postcard data
+//! // Built and serialized at compile time
+//! const BYTES: &[u8] = schema_table_bytes!(Read, Option<Read>).as_slice();
+//!
+//! // Built at compile time, serialized at runtime
 //! let bytes = postcard::to_vec(&schema_table!(Read, Option<Read>)).unwrap();
+//!
+//! // These match
+//! assert_eq!(BYTES, bytes);
 //!
 //! // Received, then checked and expanded, within the default limits
 //! let table: OwnedSchemaTable = postcard::from_bytes(&bytes).unwrap();
@@ -65,14 +82,14 @@
 //! # }
 //! ```
 //!
-//! A schema that disagrees with its type's serde implementations calculates
-//! incorrect keys and performs incorrect decoding. With the `alloc` or `std`
-//! feature, [`verify`](verify::verify) checks a type's schema against sample
-//! values, and can be used to test hand-written `Schema` impls.
+//! ## Verifying `Schema` implementations
 //!
-//! The [postcard-schema specification] defines keys and schema tables, so
-//! that other implementations can compute the same keys and read the same
-//! tables.
+//! A hand-written `Schema` implementation that disagrees with its type's actual
+//! serde implementations would calculate incorrect keys and would perform
+//! incorrect decoding. With the `alloc` or `std` features active, a [`verify`]
+//! method can be used to check a type's schema against sample values. The
+//! [`verify_all`] method can also be sure that the entire [`Schema`] has been
+//! exercised by tests.
 //!
 //! # Features
 //!
@@ -97,6 +114,9 @@
 //!
 //! [postcard]: https://docs.rs/postcard
 //! [postcard-schema specification]: https://postcard.rs/schema/0.1/
+//! [`DataModelType`]: schema::DataModelType
+//! [`verify`]: verify::verify
+//! [`verify_all`]: verify::verify_all
 
 mod impls;
 pub mod key;
