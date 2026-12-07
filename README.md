@@ -43,7 +43,7 @@ All signed and unsigned integers larger than eight bits are encoded using a `var
 This includes the length of array slices, as well as the discriminant of `enums`.
 
 For more information, see the varint requirements of the wire specification,
-starting at [`postcard[atom.varint.encoding.continuation]`](https://postcard.rs/wire/1.1/spec.html#atom.varint.encoding.continuation).
+starting at [`postcard[atom.varint.encoding.continuation]`](https://postcard.rs/wire/1.1/spec.html#r--atom.varint.encoding.continuation).
 
 ## Example - Serialization/Deserialization
 
