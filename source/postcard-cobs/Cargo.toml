@@ -1,6 +1,6 @@
 [package]
 name = "postcard-cobs"
-version = "0.3.0-rc.2"
+version = "0.3.0-rc.3"
 authors = ["James Munns <james@onevariable.com>"]
 edition = "2024"
 rust-version = "1.88"

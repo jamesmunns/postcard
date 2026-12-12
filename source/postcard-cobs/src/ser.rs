@@ -215,6 +215,58 @@ where
     serialize_with_flavor(value, cobs)
 }
 
+/// Encode the bytes of `message` as a COBS frame in `buf`. The terminating sentinel `0x00`
+/// byte is included in the output buffer.
+///
+/// Unlike [`to_slice_cobs`], `message` is not serialized first, so no length is added.
+///
+/// Returns the part of `buf` holding the frame, or [`BufferFull`] if `buf` is too small.
+/// [`max_frame_len(message.len())`](max_frame_len) bytes is always enough.
+///
+/// ## Example
+///
+/// ```rust
+/// use postcard_cobs::encode_to_slice;
+/// let mut buf = [0u8; 32];
+///
+/// let used = encode_to_slice(&[0x11, 0x00, 0x22, 0x33, 0x00, 0x00], &mut buf).unwrap();
+/// assert_eq!(used, &[0x02, 0x11, 0x03, 0x22, 0x33, 0x01, 0x01, 0x00]);
+/// ```
+pub fn encode_to_slice<'a>(message: &[u8], buf: &'a mut [u8]) -> Result<&'a mut [u8], BufferFull> {
+    let mut cobs = Cobs::try_new(Slice::new(buf))?;
+    cobs.try_extend(message)?;
+    match cobs.finalize() {
+        Ok(frame) => Ok(frame),
+        Err(FinalizeError::Push(e)) => Err(e),
+        // No `FinalizeError::Finalize` arm: a `Slice` can't fail to finalize, so its
+        // error type is `Infallible`.
+    }
+}
+
+/// Encode the bytes of `message` as a COBS frame in an `alloc::vec::Vec<u8>`.
+///
+/// Unlike [`to_vec_cobs`], `message` is not serialized first, so no length is added. The
+/// terminating sentinel `0x00` byte is included in the output.
+///
+/// ## Example
+///
+/// ```rust
+/// use postcard_cobs::encode_to_vec;
+///
+/// let frame = encode_to_vec(&[0x11, 0x00, 0x22, 0x33, 0x00, 0x00]);
+/// assert_eq!(frame, &[0x02, 0x11, 0x03, 0x22, 0x33, 0x01, 0x01, 0x00]);
+/// ```
+#[cfg(feature = "alloc")]
+#[cfg_attr(docsrs, doc(cfg(feature = "alloc")))]
+pub fn encode_to_vec(message: &[u8]) -> alloc::vec::Vec<u8> {
+    let vec = alloc::vec::Vec::with_capacity(max_frame_len(message.len()));
+    // Pushing to a `Vec` can't fail, so every error type here is `Infallible`.
+    let Ok(mut cobs) = Cobs::try_new(vec);
+    let Ok(()) = cobs.try_extend(message);
+    let Ok(vec) = cobs.finalize();
+    vec
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

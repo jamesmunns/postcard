@@ -3,8 +3,10 @@
 [COBS] framing for [`postcard`]:
 
 - `Cobs`, `to_slice_cobs` and `to_vec_cobs` encode while serializing.
+- `encode_to_slice` and `encode_to_vec` encode bytes directly without serializing them.
 - `CobsAccumulator` decodes and deserializes messages from a stream in chunks.
 - `from_bytes_cobs` and `take_from_bytes_cobs` decode in place, then deserialize.
+- `take_frame` decodes a frame in place, and returns its message without deserializing it.
 
 With the `postcard-schema-v0_5` feature, buffers can be sized from a type's schema:
 

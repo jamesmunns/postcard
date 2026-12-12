@@ -17,11 +17,13 @@ mod schema;
 mod ser;
 
 pub use accumulator::{CobsAccumulator, FeedResult};
-pub use de::{DeserializeError, TakeFromBytesCobsError, from_bytes_cobs, take_from_bytes_cobs};
-pub use ser::{Cobs, FinalizeError, max_frame_len, to_slice_cobs};
+pub use de::{
+    DeserializeError, TakeFromBytesCobsError, from_bytes_cobs, take_frame, take_from_bytes_cobs,
+};
+pub use ser::{Cobs, FinalizeError, encode_to_slice, max_frame_len, to_slice_cobs};
 
 #[cfg(feature = "alloc")]
-pub use ser::to_vec_cobs;
+pub use ser::{encode_to_vec, to_vec_cobs};
 
 #[cfg(feature = "postcard-schema-v0_5")]
 pub use schema::max_frame_len_of;

@@ -3,8 +3,8 @@
 use std::fmt;
 
 use postcard_cobs::{
-    CobsAccumulator, DeserializeError, FeedResult, TakeFromBytesCobsError, max_frame_len,
-    take_from_bytes_cobs, to_slice_cobs,
+    CobsAccumulator, DeserializeError, FeedResult, TakeFromBytesCobsError, encode_to_slice,
+    max_frame_len, take_frame, take_from_bytes_cobs, to_slice_cobs,
 };
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer, de::SeqAccess, de::Visitor,
@@ -124,10 +124,20 @@ fn for_each_vector(mut f: impl FnMut(&[u8], &[u8])) {
 fn encode() {
     for_each_vector(|message, frame| {
         assert!(frame.len() <= max_frame_len(message.len()));
-        let message = Raw(message.to_vec());
+        let raw = Raw(message.to_vec());
         for cap in 0..=frame.len() + 1 {
             let mut buf = vec![0xEE; cap + 1];
-            let got = to_slice_cobs(&message, &mut buf[..cap]);
+            let got = to_slice_cobs(&raw, &mut buf[..cap]);
+            if cap < frame.len() {
+                assert!(got.is_err(), "{cap} {frame:02x?}");
+            } else {
+                assert_eq!(got.unwrap(), frame, "{cap}");
+            }
+            assert!(buf[cap.min(frame.len())..].iter().all(|b| *b == 0xEE));
+
+            // encode_to_slice writes the same frame
+            let mut buf = vec![0xEE; cap + 1];
+            let got = encode_to_slice(message, &mut buf[..cap]);
             if cap < frame.len() {
                 assert!(got.is_err(), "{cap} {frame:02x?}");
             } else {
@@ -135,6 +145,9 @@ fn encode() {
             }
             assert!(buf[cap.min(frame.len())..].iter().all(|b| *b == 0xEE));
         }
+
+        #[cfg(feature = "alloc")]
+        assert_eq!(postcard_cobs::encode_to_vec(message), frame);
     });
 }
 
@@ -147,6 +160,16 @@ fn decode(stream: &[u8]) -> (Result<Vec<u8>, DeserializeError>, usize) {
     };
     let len = remaining.len();
     assert!(stream.ends_with(remaining), "{stream:02x?}");
+
+    // take_frame returns the same message and remainder
+    let mut frame_buf = stream.to_vec();
+    let (frame_result, frame_remaining) = match take_frame(&mut frame_buf) {
+        Ok((message, remaining)) => (Ok(message.to_vec()), remaining),
+        Err(TakeFromBytesCobsError { error, remaining }) => (Err(error), remaining),
+    };
+    assert_eq!(frame_result, result, "{stream:02x?}");
+    assert_eq!(frame_remaining.len(), len, "{stream:02x?}");
+
     (result, len)
 }
 
