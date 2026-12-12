@@ -37,7 +37,7 @@ impl core::error::Error for DeserializeError {
     }
 }
 
-/// The error and remainder data returned by [`take_from_bytes_cobs`].
+/// The error and remainder data returned by [`take_from_bytes_cobs`] and [`take_frame`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct TakeFromBytesCobsError<'a> {
     /// What went wrong.
@@ -121,6 +121,40 @@ pub fn take_from_bytes_cobs<'a, T>(
 where
     T: Deserialize<'a>,
 {
+    let (message, remaining) = take_frame(s)?;
+    match from_bytes(message) {
+        Ok(t) => Ok((t, remaining)),
+        Err(e) => Err(TakeFromBytesCobsError {
+            error: DeserializeError::Deserialize(e),
+            remaining,
+        }),
+    }
+}
+
+/// Decode the first frame of a cobs-encoded byte slice in place, and return its message
+/// without deserializing it.
+///
+/// Returns the decoded message and the unused portion of the byte slice. The message is
+/// decoded in place, so it borrows from the input. The used portion may be modified while
+/// decoding, even if an error is returned.
+///
+/// Leading `0x00` bytes are skipped, and the frame's terminating `0x00` is required.
+/// Errors are the same as from [`take_from_bytes_cobs`], except that this function never
+/// returns [`DeserializeError::Deserialize`].
+///
+/// ## Example
+///
+/// ```rust
+/// use postcard_cobs::take_frame;
+///
+/// let mut stream = [0x00, 0x02, 0x11, 0x03, 0x22, 0x33, 0x00, 0x04, 0x02];
+///
+/// let (message, remaining) = take_frame(&mut stream).unwrap();
+///
+/// assert_eq!(message, &[0x11, 0x00, 0x22, 0x33]);
+/// assert_eq!(remaining, &[0x04, 0x02]);
+/// ```
+pub fn take_frame(s: &mut [u8]) -> Result<(&mut [u8], &mut [u8]), TakeFromBytesCobsError<'_>> {
     // Skip any leading 0x00s
     let Some(start) = s.iter().position(|b| *b != 0) else {
         return Err(TakeFromBytesCobsError {
@@ -137,22 +171,12 @@ where
     };
     // Split to the end, including bytes before `start` (if any). We DO take the
     // sentinel byte here (so it's not in the remainder), but don't pass it into
-    // `from_frame`.
+    // `decode_frame`.
     let (used, remaining) = s.split_at_mut(start + len + 1);
-    match from_frame(&mut used[start..start + len]) {
-        Ok(t) => Ok((t, remaining)),
+    match decode_frame(&mut used[start..start + len]) {
+        Ok(message) => Ok((message, remaining)),
         Err(error) => Err(TakeFromBytesCobsError { error, remaining }),
     }
-}
-
-/// Decode a frame in place, then deserialize it. `frame` should contain no zeros.
-pub(crate) fn from_frame<'a, T>(frame: &'a mut [u8]) -> Result<T, DeserializeError>
-where
-    T: Deserialize<'a>,
-{
-    let message = decode_frame(frame)?;
-    // Decoded, now deserialize
-    from_bytes(message).map_err(DeserializeError::Deserialize)
 }
 
 /// Decode a frame in place, returning the message.
@@ -199,7 +223,7 @@ mod test {
     #[test]
     fn zero_code() {
         for frame in [&mut [0][..], &mut [0, 1], &mut [2, 1, 0]] {
-            let err = from_frame::<()>(frame).unwrap_err();
+            let err = decode_frame(frame).unwrap_err();
             assert_eq!(err, DeserializeError::InvalidFrame);
         }
     }
