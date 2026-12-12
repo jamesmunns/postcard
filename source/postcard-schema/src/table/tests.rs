@@ -2,7 +2,9 @@ use super::node::{
     NameRef, OwnedTableData, OwnedTableNode as O, OwnedTableVariant, Span, TableData, TableField,
     TableNode as N, TableVariant,
 };
-use super::{OwnedSchemaTable, RawOwnedSchemaTable, SchemaTable, SchemaTableRef, VERSION};
+use super::{
+    ConstWriter, OwnedSchemaTable, RawOwnedSchemaTable, SchemaTable, SchemaTableRef, VERSION,
+};
 use crate::{schema::OwnedDataModelType, Schema};
 
 /// A const-built table, received
@@ -1200,15 +1202,22 @@ fn const_encoding_matches_postcard() {
     };
     let expected = postcard::to_vec(&t).unwrap();
     assert_eq!(t.encoded_len(), expected.len());
-    let mut buf = vec![0; expected.len()];
-    assert_eq!(t.encode_into(&mut buf), Some(expected.len()));
-    assert_eq!(buf, expected);
-    let mut short = vec![0; expected.len() - 1];
-    assert_eq!(t.encode_into(&mut short), None);
+    check_writer(|w| t.write_to(w), &expected);
     // The owned form, which holds the lists in the nodes, encodes the same.
     assert_eq!(
         postcard::to_vec(&RawOwnedSchemaTable::from(t)).unwrap(),
         expected
+    );
+
+    // `write_to` after other data as part of a larger value
+    let with_head = postcard::to_vec(&(300u32, "head", &t)).unwrap();
+    check_writer(
+        |w| {
+            w.u32(300);
+            w.str("head");
+            t.write_to(w);
+        },
+        &with_head,
     );
 }
 
@@ -1441,4 +1450,74 @@ fn indexed_inputs() {
         schema_table_bytes!(schemas = S),
         schema_table_bytes!(u8, Option<u8>, u8)
     );
+}
+
+/// Checks that `write` writes the same bytes as `expected`
+fn check_writer(write: impl Fn(&mut ConstWriter<'_>), expected: &[u8]) {
+    // exact fit
+    let mut buf = vec![0xEE; expected.len()];
+    let mut w = ConstWriter::new(&mut buf);
+    write(&mut w);
+    assert_eq!(w.pos(), expected.len());
+    assert_eq!(buf, expected);
+
+    // only counting
+    let mut w = ConstWriter::counting();
+    write(&mut w);
+    assert_eq!(w.pos(), expected.len());
+
+    // For all "too short" buffers, we stop at the limit but keep counting
+    for cap in 0..expected.len() {
+        let mut buf = vec![0xEE; expected.len()];
+        let mut w = ConstWriter::new(&mut buf[..cap]);
+        write(&mut w);
+        assert_eq!(w.pos(), expected.len());
+        assert_eq!(buf[..cap], expected[..cap]);
+        assert!(buf[cap..].iter().all(|b| *b == 0xEE));
+    }
+}
+
+// Smoke test for various writer methods
+#[test]
+fn const_writer_smoke() {
+    // raw bytes
+    check_writer(|w| w.push(0x00), &[0x00]);
+    check_writer(|w| w.extend(&[]), &[]);
+    check_writer(|w| w.extend(&[1, 2, 3]), &[1, 2, 3]);
+
+    // u32s
+    for n in [0, 0x7F, 0x80, 300, 0x0FFF_FFFF, 0x1000_0000, u32::MAX] {
+        check_writer(|w| w.u32(n), &postcard::to_vec(&n).unwrap());
+    }
+
+    // u64s
+    for n in [0, 0x80, 1 << 56, (1 << 63) - 1, 1 << 63, u64::MAX] {
+        check_writer(|w| w.u64(n), &postcard::to_vec(&n).unwrap());
+    }
+
+    // lengths
+    for n in [0, 1, 300, usize::MAX] {
+        check_writer(|w| w.length(n), &postcard::to_vec(&n).unwrap());
+    }
+
+    // strs
+    for s in ["", "Hi!", "schémas", &"a".repeat(200)] {
+        check_writer(|w| w.str(s), &postcard::to_vec(s).unwrap());
+    }
+}
+
+/// `to_bytes` panics if `L` is longer than the encoding.
+#[test]
+#[should_panic(expected = "wrong encoded length")]
+fn to_bytes_too_long() {
+    let table = schema_table!(u8);
+    let _: [u8; 100] = table.to_bytes();
+}
+
+/// `to_bytes` panics if `L` is shorter than the encoding.
+#[test]
+#[should_panic(expected = "wrong encoded length")]
+fn to_bytes_too_short() {
+    let table = schema_table!(u8);
+    let _: [u8; 1] = table.to_bytes();
 }
