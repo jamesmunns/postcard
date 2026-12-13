@@ -172,9 +172,11 @@ pub mod max_len {
 ///
 /// ## `#[serde(rename = "name")]`
 ///
-/// The names of fields, containers, and variants in derived schemas respect `#[serde(rename = "name")]`
-/// attributes. Note that this does not include variants like `#[serde(rename(serialize = "ser_name"))]`
-/// or `#[serde(rename_all = "...")]`.
+/// The names of fields, containers, and variants in derived schemas respect
+/// `#[serde(rename = "name")]` attributes.
+///
+/// Other forms of renaming, such as `#[serde(rename(serialize = "ser_name"))]`
+/// or `#[serde(rename_all = "...")]`, are compile errors.
 ///
 /// ## `#[serde(with = "serde_bytes")]`
 ///
@@ -183,11 +185,97 @@ pub mod max_len {
 /// serializes them as bytes. This works for `[u8]`, `[u8; N]`, `Vec<u8>`, and
 /// references, `Box`es, `Cow`s and `Option`s of these.
 ///
+/// ## Other `#[serde(...)]` attributes
+///
+/// These attributes don't change what serde serializes, so the derive accepts
+/// and ignores them: `alias`, `borrow`, `bound`, `crate`, `default`,
+/// `deny_unknown_fields` and `expecting`.
+///
+/// Any other `#[serde(...)]` attribute is a compile error, as the derived
+/// schema wouldn't match what serde writes. That includes `rename_all`,
+/// `transparent`, `flatten`, `skip` and `untagged`. Implement [`Schema`] by
+/// hand for these types.
+///
+/// A field with `with` (other than `serde_bytes`), `serialize_with` or
+/// `deserialize_with` needs its schema given with
+/// [`#[postcard(schema = ...)]`](#postcardschema--).
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// #[serde(rename_all = "camelCase")]
+/// struct Point {
+///     x_pos: i32,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Point {
+///     x: i32,
+///     #[serde(skip)]
+///     y: i32,
+/// }
+/// ```
+///
+/// ## `#[postcard(schema = ...)]`
+///
+/// The derive can't tell what a `#[serde(with = "...")]`, `serialize_with` or
+/// `deserialize_with` serializes a field as, so the field needs a
+/// `#[postcard(schema = Type)]` annotation, which gives it `Type`'s schema.
+///
+/// Use `#[postcard(schema = _)]` when it serializes the same as the field's own
+/// type would. `schema` is only allowed on a field using a `with*` attr, and
+/// the field's other `#[serde(...)]` attributes are checked for disallowed
+/// attrs as usual.
+///
+/// The derive trusts the given schema, so it is recommended to test it with
+/// [`verify`](verify::verify) to ensure your `schema = ...` assertion is
+/// correct.
+///
+/// Using an incorrect schema will not lead to undefined behavior/unsafety, but
+/// may lead to incorrectly processed data (e.g. treating an `f32` as a
+/// `[u8; 4]`), or serialization/deserialization failing in unexpected ways.
+///
+/// ```
+/// # #[cfg(feature = "std")] {
+/// use postcard_schema::Schema;
+/// # mod as_string {
+/// #     pub fn serialize<S: serde::Serializer>(v: &u64, s: S) -> Result<S::Ok, S::Error> {
+/// #         s.collect_str(v)
+/// #     }
+/// # }
+///
+/// #[derive(Schema)]
+/// struct Reading {
+///     // `as_string` serializes the number as a string
+///     #[serde(with = "as_string")]
+///     #[postcard(schema = String)]
+///     id: u64,
+/// }
+/// # }
+/// ```
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Reading {
+///     // Without a `with`, the field's own schema is already right
+///     #[postcard(schema = String)]
+///     id: u64,
+/// }
+/// ```
+///
 /// ## `#[postcard(crate = ...)]`
 ///
-/// The `#[postcard(crate = ...)]` attribute can be used to specify a path to the `postcard_schema`
-/// crate instance to use when referring to [`Schema`] and [schema types](schema) from generated
-/// code. This is normally only applicable when invoking re-exported derives from a different crate.
+/// The `#[postcard(crate = ...)]` attribute can be used to specify a path to
+/// the `postcard_schema` crate instance to use when referring to [`Schema`]
+/// and [schema types](schema) from generated code. This is normally only
+/// applicable when invoking re-exported derives from a different crate.
 ///
 /// ```
 /// # use postcard_schema::Schema;
@@ -203,8 +291,9 @@ pub mod max_len {
 ///
 /// ## `#[postcard(bound = ...)]`
 ///
-/// The `#[postcard(bound = ...)]` attribute can be used to overwrite the default bounds when
-/// deriving [`Schema`]. The default bounds are `T: Schema` for each type parameter `T`.
+/// The `#[postcard(bound = ...)]` attribute can be used to overwrite the
+/// default bounds when deriving [`Schema`]. The default bounds are `T: Schema`
+/// for each type parameter `T`.
 ///
 /// ```
 /// # use postcard_schema::Schema;
@@ -222,6 +311,19 @@ pub mod max_len {
 /// }
 ///
 /// Foo::<NoSchema, u8>::SCHEMA;
+/// ```
+///
+/// Any other `#[postcard(...)]` attribute is a compile error, on the container,
+/// a variant, or a field.
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Point {
+///     #[postcard(bogus)]
+///     x: i32,
+/// }
 /// ```
 #[cfg(feature = "derive")]
 pub use postcard_derive::Schema;

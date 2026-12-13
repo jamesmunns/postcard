@@ -155,11 +155,29 @@ fn max_len() {
     );
 }
 
-#[derive(Schema, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Skips {
     a: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     b: Option<u8>,
+}
+
+// `#[derive(Schema)]` rejects `skip_serializing_if`, so this is the schema it
+// would derive without the attribute.
+impl Schema for Skips {
+    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
+        name: "Skips",
+        data: Data::Struct(&[
+            &NamedField {
+                name: "a",
+                ty: u8::SCHEMA,
+            },
+            &NamedField {
+                name: "b",
+                ty: <Option<u8>>::SCHEMA,
+            },
+        ]),
+    };
 }
 
 #[test]
@@ -359,4 +377,63 @@ fn coverage_inside_containers() {
     uncovered(&all[1..], "::Newtype.0", "`None`");
     uncovered(&[&all[..2], &all[3..]].concat(), "::Tuple.0", "`None`");
     uncovered(&all[..5], "::Struct.x", "`Some`");
+}
+
+/// Serializes an array as a tuple, as `serde-big-array` does.
+mod as_tuple {
+    use serde::ser::SerializeTuple;
+
+    pub fn serialize<S: serde::Serializer>(v: &[u8; 3], s: S) -> Result<S::Ok, S::Error> {
+        let mut t = s.serialize_tuple(3)?;
+        for b in v {
+            t.serialize_element(b)?;
+        }
+        t.end()
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u8; 3], D::Error> {
+        serde::Deserialize::deserialize(d)
+    }
+}
+
+/// Serializes a number as a string.
+mod as_string {
+    pub fn serialize<S: serde::Serializer>(v: &u64, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(v)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+        let s: String = serde::Deserialize::deserialize(d)?;
+        s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+#[derive(Schema, Serialize, Deserialize)]
+struct GivenSchemas {
+    #[serde(with = "as_tuple")]
+    #[postcard(schema = _)]
+    a: [u8; 3],
+    #[serde(with = "as_string", rename = "bee")]
+    #[postcard(schema = String)]
+    b: u64,
+}
+
+/// `#[postcard(schema = ...)]` gives the schema of a field that uses a `with`
+/// module, and the field's `rename` is still used.
+#[test]
+fn given_schemas() {
+    verify(&GivenSchemas {
+        a: [1, 2, 3],
+        b: 1234,
+    })
+    .unwrap();
+
+    let DataModelType::Struct {
+        data: Data::Struct(fields),
+        ..
+    } = GivenSchemas::SCHEMA
+    else {
+        panic!("not a struct");
+    };
+    assert_eq!(fields[0].ty, <[u8; 3]>::SCHEMA);
+    assert_eq!(fields[1].name, "bee");
+    assert_eq!(fields[1].ty, String::SCHEMA);
 }
