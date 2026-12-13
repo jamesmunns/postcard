@@ -35,8 +35,8 @@ pub enum SerializerError<PushErr, FinErr> {
     SeqLengthUnknown,
     /// Serde returned a Custom error
     ///
-    /// With the `alloc` or `std` features enabled, this will contain a formatted string.
-    /// Without these features, the error context is not retained
+    /// With the `custom-errors` feature enabled, this contains the formatted message.
+    /// Without it, the message is discarded.
     Custom(SerdeCustomError),
 }
 
@@ -65,7 +65,7 @@ where
     }
 }
 
-#[cfg(not(any(feature = "std", feature = "alloc")))]
+#[cfg(not(feature = "custom-errors"))]
 mod custom {
     #[derive(Debug, PartialEq, Eq)]
     pub struct SerdeCustomError {
@@ -101,7 +101,7 @@ mod custom {
     }
 }
 
-#[cfg(any(feature = "std", feature = "alloc"))]
+#[cfg(feature = "custom-errors")]
 mod custom {
     extern crate alloc;
 

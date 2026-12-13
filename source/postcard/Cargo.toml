@@ -44,4 +44,11 @@ default = []
 std = ["postcard-core/alloc"]
 alloc = ["postcard-core/alloc"]
 
+# Enabling this feature keeps the message passed to serde's `Error::custom` as a
+# `String` in `SerializerError::Custom` and `DeserializerError::Custom`.
+#
+# This is off by default, and enabling it has a *mild* perf penalty as it makes
+# `Result`s in the hot ser/de path larger.
+custom-errors = ["postcard-core/alloc"]
+
 defmt-v1 = ["dep:defmt", "postcard-core/defmt-v1"]
