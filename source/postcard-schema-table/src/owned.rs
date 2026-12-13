@@ -308,11 +308,11 @@ fn name_bytes(roots: &[OwnedDataModelType], limits: &TableLimits) -> Option<usiz
                         stack.push(Item::Ty(key, inner));
                         stack.push(Item::Ty(val, inner));
                     }
-                    T::Struct { name, data } => {
+                    T::Struct { name, data, .. } => {
                         count(0, name.len())?;
                         stack.push(Item::Data(data, depth));
                     }
-                    T::Enum { name, variants } => {
+                    T::Enum { name, variants, .. } => {
                         count(0, name.len())?;
                         for v in variants.iter() {
                             count(1, v.name.len())?;
@@ -391,15 +391,17 @@ impl Builder<'_> {
             T::F32 => N::F32,
             T::F64 => N::F64,
             T::Char => N::Char,
-            T::String { max_len } => N::String {
+            T::String { max_len, .. } => N::String {
                 max_len: max(max_len),
             },
-            T::ByteArray { max_len } => N::ByteArray {
+            T::ByteArray { max_len, .. } => N::ByteArray {
                 max_len: max(max_len),
             },
             T::Option(inner) => N::Option(self.ty(inner)),
             T::Unit => N::Unit,
-            T::Seq { element, max_len } => N::Seq {
+            T::Seq {
+                element, max_len, ..
+            } => N::Seq {
                 element: self.ty(element),
                 max_len: max(max_len),
             },
@@ -410,16 +412,18 @@ impl Builder<'_> {
                     None => N::Tuple(idxs),
                 }
             }
-            T::Map { key, val, max_len } => N::Map {
+            T::Map {
+                key, val, max_len, ..
+            } => N::Map {
                 key: self.ty(key),
                 val: self.ty(val),
                 max_len: max(max_len),
             },
-            T::Struct { name, data } => N::Struct {
+            T::Struct { name, data, .. } => N::Struct {
                 name: self.name(name),
                 data: self.data(data),
             },
-            T::Enum { name, variants } => {
+            T::Enum { name, variants, .. } => {
                 let name = self.name(name);
                 let variants = variants.iter().map(|v| self.variant(v)).collect();
                 N::Enum { name, variants }

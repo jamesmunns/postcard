@@ -399,38 +399,23 @@ impl Expanded<'_> {
             N::F32 => T::F32,
             N::F64 => T::F64,
             N::Char => T::Char,
-            N::String { max_len } => T::String {
-                max_len: max(max_len),
-            },
-            N::ByteArray { max_len } => T::ByteArray {
-                max_len: max(max_len),
-            },
+            N::String { max_len } => T::string(max(max_len)),
+            N::ByteArray { max_len } => T::byte_array(max(max_len)),
             N::Option(c) => T::Option(self.boxed(*c)),
             N::Unit => T::Unit,
-            N::Seq { element, max_len } => T::Seq {
-                element: self.boxed(*element),
-                max_len: max(max_len),
-            },
+            N::Seq { element, max_len } => T::seq(self.boxed(*element), max(max_len)),
             N::Tuple(cs) => T::Tuple(self.tys(cs)),
-            N::Map { key, val, max_len } => T::Map {
-                key: self.boxed(*key),
-                val: self.boxed(*val),
-                max_len: max(max_len),
-            },
-            N::Struct { name, data } => T::Struct {
-                name: self.name(name),
-                data: self.data(data),
-            },
-            N::Enum { name, variants } => T::Enum {
-                name: self.name(name),
-                variants: variants
+            N::Map { key, val, max_len } => {
+                T::map(self.boxed(*key), self.boxed(*val), max(max_len))
+            }
+            N::Struct { name, data } => T::structure(self.name(name), self.data(data)),
+            N::Enum { name, variants } => T::enumeration(
+                self.name(name),
+                variants
                     .iter()
-                    .map(|v| OwnedVariant {
-                        name: self.name(&v.name),
-                        data: self.data(&v.data),
-                    })
+                    .map(|v| OwnedVariant::new(self.name(&v.name), self.data(&v.data)))
                     .collect(),
-            },
+            ),
             // schema[impl table.array]
             N::Array { element, len } => T::Tuple(match *len {
                 0 => Box::new([]),
@@ -447,10 +432,7 @@ impl Expanded<'_> {
             OwnedTableData::Tuple(cs) => OwnedData::Tuple(self.tys(cs)),
             OwnedTableData::Struct(fs) => OwnedData::Struct(
                 fs.iter()
-                    .map(|f| OwnedNamedField {
-                        name: self.name(&f.name),
-                        ty: self.take(f.ty),
-                    })
+                    .map(|f| OwnedNamedField::new(self.name(&f.name), self.take(f.ty)))
                     .collect(),
             ),
         }

@@ -258,17 +258,19 @@ macro_rules! key_hasher_v2 {
                 $dmt::F32 => state.byte(tag::F32),
                 $dmt::F64 => state.byte(tag::F64),
                 $dmt::Char => state.byte(tag::CHAR),
-                $dmt::String { max_len } => state.byte(tag::STRING).max_len(cfg.max_len, *max_len),
+                $dmt::String { max_len, .. } => {
+                    state.byte(tag::STRING).max_len(cfg.max_len, *max_len)
+                }
                 $dmt::ByteArray { .. } if cfg.flavor.is_v0_2() => state.byte(tag::BYTE_ARRAY_V0_2),
-                $dmt::ByteArray { max_len } => state
+                $dmt::ByteArray { max_len, .. } => state
                     .byte(tag::SEQ)
                     .byte(tag::U8)
                     .max_len(cfg.max_len, *max_len),
                 $dmt::Option(t) => hash_ty(cfg, state.byte(tag::OPTION), t),
                 $dmt::Unit => state.byte(tag::UNIT),
-                $dmt::Seq { element, max_len } => {
-                    hash_ty(cfg, state.byte(tag::SEQ), element).max_len(cfg.max_len, *max_len)
-                }
+                $dmt::Seq {
+                    element, max_len, ..
+                } => hash_ty(cfg, state.byte(tag::SEQ), element).max_len(cfg.max_len, *max_len),
                 $dmt::Tuple(ts) => {
                     let mut state = state.byte(tag::TUPLE);
                     let mut idx = 0;
@@ -278,7 +280,9 @@ macro_rules! key_hasher_v2 {
                     }
                     state
                 }
-                $dmt::Map { key, val, max_len } => {
+                $dmt::Map {
+                    key, val, max_len, ..
+                } => {
                     let state = hash_ty(cfg, state.byte(tag::MAP), key);
                     hash_ty(cfg, state, val).max_len(cfg.max_len, *max_len)
                 }
@@ -286,14 +290,15 @@ macro_rules! key_hasher_v2 {
                 $dmt::Struct {
                     name,
                     data: $data::Struct(fields),
+                    ..
                 } if fields.len() == 1
                     && str_eq(&*fields[0].name, "bits")
                     && is_fixed_name(&*name) =>
                 {
                     hash_ty(cfg, state, &fields[0].ty)
                 }
-                $dmt::Struct { name: _, data } => hash_data(cfg, state, data, tag::STRUCT_TAGS),
-                $dmt::Enum { name, variants } => {
+                $dmt::Struct { data, .. } => hash_data(cfg, state, data, tag::STRUCT_TAGS),
+                $dmt::Enum { name, variants, .. } => {
                     // postcard-schema 0.2 described `Ok` and `Err` as tuple
                     // variants of one field
                     let result_v0_2 = cfg.flavor.is_v0_2()

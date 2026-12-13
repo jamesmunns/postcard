@@ -87,12 +87,14 @@ pub enum OwnedDataModelType {
     Char,
 
     /// The `String` Serde Data Model Type
+    #[non_exhaustive]
     String {
         /// Maximum length (in bytes) of the string
         max_len: Option<usize>,
     },
 
     /// The `&[u8]` Serde Data Model Type
+    #[non_exhaustive]
     ByteArray {
         /// Maximum length of byte array
         max_len: Option<usize>,
@@ -105,6 +107,7 @@ pub enum OwnedDataModelType {
     Unit,
 
     /// The "Sequence" Serde Data Model Type
+    #[non_exhaustive]
     Seq {
         /// Element type of the sequence
         element: Box<Self>,
@@ -116,6 +119,7 @@ pub enum OwnedDataModelType {
     Tuple(Box<[Self]>),
 
     /// The "Map" Serde Data Model Type
+    #[non_exhaustive]
     Map {
         /// The map "Key" type
         key: Box<Self>,
@@ -126,6 +130,7 @@ pub enum OwnedDataModelType {
     },
 
     /// One of the struct Serde Data Model types
+    #[non_exhaustive]
     Struct {
         /// The name of this struct
         name: Box<str>,
@@ -134,12 +139,67 @@ pub enum OwnedDataModelType {
     },
 
     /// The "Enum" Serde Data Model Type (which contains any of the "Variant" types)
+    #[non_exhaustive]
     Enum {
         /// The name of this enum
         name: Box<str>,
         /// The variants contained in this enum
         variants: Box<[OwnedVariant]>,
     },
+}
+
+/// Constructors for the kinds that hold data
+///
+/// As with [`DataModelType`], these kinds are `#[non_exhaustive]`, and are
+/// built with these functions outside this crate.
+impl OwnedDataModelType {
+    /// A [`String`](Self::String), with an optional maximum length in bytes
+    pub fn string(max_len: Option<usize>) -> Self {
+        Self::String { max_len }
+    }
+
+    /// A [`ByteArray`](Self::ByteArray), with an optional maximum length
+    pub fn byte_array(max_len: Option<usize>) -> Self {
+        Self::ByteArray { max_len }
+    }
+
+    /// A [`Seq`](Self::Seq) of `element`, with an optional maximum length
+    pub fn seq(element: impl Into<Box<Self>>, max_len: Option<usize>) -> Self {
+        Self::Seq {
+            element: element.into(),
+            max_len,
+        }
+    }
+
+    /// A [`Map`](Self::Map) from `key` to `val`, with an optional maximum
+    /// number of entries
+    pub fn map(
+        key: impl Into<Box<Self>>,
+        val: impl Into<Box<Self>>,
+        max_len: Option<usize>,
+    ) -> Self {
+        Self::Map {
+            key: key.into(),
+            val: val.into(),
+            max_len,
+        }
+    }
+
+    /// A [`Struct`](Self::Struct) named `name`, holding `data`
+    pub fn structure(name: impl Into<Box<str>>, data: OwnedData) -> Self {
+        Self::Struct {
+            name: name.into(),
+            data,
+        }
+    }
+
+    /// An [`Enum`](Self::Enum) named `name`, with `variants`
+    pub fn enumeration(name: impl Into<Box<str>>, variants: Box<[OwnedVariant]>) -> Self {
+        Self::Enum {
+            name: name.into(),
+            variants,
+        }
+    }
 }
 
 const fn arr_max_size(data_model_types: &[OwnedDataModelType]) -> Option<usize> {
@@ -267,11 +327,22 @@ impl From<&Data> for OwnedData {
 
 /// The owned version of [`NamedField`]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct OwnedNamedField {
     /// The name of this field
     pub name: Box<str>,
     /// The type of this field
     pub ty: OwnedDataModelType,
+}
+
+impl OwnedNamedField {
+    /// A field named `name`, of type `ty`
+    pub fn new(name: impl Into<Box<str>>, ty: OwnedDataModelType) -> Self {
+        Self {
+            name: name.into(),
+            ty,
+        }
+    }
 }
 
 impl From<&NamedField> for OwnedNamedField {
@@ -287,11 +358,22 @@ impl From<&NamedField> for OwnedNamedField {
 
 /// The owned version of [`Variant`]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct OwnedVariant {
     /// The name of this variant
     pub name: Box<str>,
     /// The data contained in this variant
     pub data: OwnedData,
+}
+
+impl OwnedVariant {
+    /// A variant named `name`, holding `data`
+    pub fn new(name: impl Into<Box<str>>, data: OwnedData) -> Self {
+        Self {
+            name: name.into(),
+            data,
+        }
+    }
 }
 
 impl From<&Variant> for OwnedVariant {

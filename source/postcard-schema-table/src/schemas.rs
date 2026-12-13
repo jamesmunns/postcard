@@ -9,70 +9,45 @@ use postcard_schema::{
 
 const U32: &D = &D::U32;
 const MAX_LEN: &D = <Option<u64> as Schema>::SCHEMA;
-const U32S: &D = &D::Seq {
-    element: U32,
-    max_len: None,
-};
+const U32S: &D = &D::seq(U32, None);
 
 const fn unit(name: &'static str) -> V {
-    V {
-        name,
-        data: Data::Unit,
-    }
-}
-
-const fn field(name: &'static str, ty: &'static D) -> F {
-    F { name, ty }
+    V::new(name, Data::Unit)
 }
 
 impl Schema for NameRef {
-    const SCHEMA: &'static D = &D::Struct {
-        name: "NameRef",
-        data: Data::Struct(&[&field("offset", U32), &field("len", U32)]),
-    };
+    const SCHEMA: &'static D = &D::structure(
+        "NameRef",
+        Data::Struct(&[&F::new("offset", U32), &F::new("len", U32)]),
+    );
 }
 
 impl Schema for TableField {
-    const SCHEMA: &'static D = &D::Struct {
-        name: "TableField",
-        data: Data::Struct(&[&field("name", NameRef::SCHEMA), &field("ty", U32)]),
-    };
+    const SCHEMA: &'static D = &D::structure(
+        "TableField",
+        Data::Struct(&[&F::new("name", NameRef::SCHEMA), &F::new("ty", U32)]),
+    );
 }
 
-const DATA: &D = &D::Enum {
-    name: names::DATA,
-    variants: &[
+const DATA: &D = &D::enumeration(
+    names::DATA,
+    &[
         &unit("Unit"),
-        &V {
-            name: "Newtype",
-            data: Data::Newtype(U32),
-        },
-        &V {
-            name: "Tuple",
-            data: Data::Newtype(U32S),
-        },
-        &V {
-            name: "Struct",
-            data: Data::Newtype(&D::Seq {
-                element: TableField::SCHEMA,
-                max_len: None,
-            }),
-        },
+        &V::new("Newtype", Data::Newtype(U32)),
+        &V::new("Tuple", Data::Newtype(U32S)),
+        &V::new("Struct", Data::Newtype(&D::seq(TableField::SCHEMA, None))),
     ],
-};
+);
 
-const MAX_LEN_FIELD: &F = &field("max_len", MAX_LEN);
-const NAME_FIELD: &F = &field("name", NameRef::SCHEMA);
-const DATA_FIELD: &F = &field("data", DATA);
+const MAX_LEN_FIELD: &F = &F::new("max_len", MAX_LEN);
+const NAME_FIELD: &F = &F::new("name", NameRef::SCHEMA);
+const DATA_FIELD: &F = &F::new("data", DATA);
 
-const VARIANT: &D = &D::Struct {
-    name: names::VARIANT,
-    data: Data::Struct(&[NAME_FIELD, DATA_FIELD]),
-};
+const VARIANT: &D = &D::structure(names::VARIANT, Data::Struct(&[NAME_FIELD, DATA_FIELD]));
 
-const NODE: &D = &D::Enum {
-    name: names::NODE,
-    variants: &[
+const NODE: &D = &D::enumeration(
+    names::NODE,
+    &[
         &unit("Bool"),
         &unit("I8"),
         &unit("U8"),
@@ -87,71 +62,41 @@ const NODE: &D = &D::Enum {
         &unit("F32"),
         &unit("F64"),
         &unit("Char"),
-        &V {
-            name: "String",
-            data: Data::Struct(&[MAX_LEN_FIELD]),
-        },
-        &V {
-            name: "ByteArray",
-            data: Data::Struct(&[MAX_LEN_FIELD]),
-        },
-        &V {
-            name: "Option",
-            data: Data::Newtype(U32),
-        },
+        &V::new("String", Data::Struct(&[MAX_LEN_FIELD])),
+        &V::new("ByteArray", Data::Struct(&[MAX_LEN_FIELD])),
+        &V::new("Option", Data::Newtype(U32)),
         &unit("Unit"),
-        &V {
-            name: "Seq",
-            data: Data::Struct(&[&field("element", U32), MAX_LEN_FIELD]),
-        },
-        &V {
-            name: "Tuple",
-            data: Data::Newtype(U32S),
-        },
-        &V {
-            name: "Map",
-            data: Data::Struct(&[&field("key", U32), &field("val", U32), MAX_LEN_FIELD]),
-        },
-        &V {
-            name: "Struct",
-            data: Data::Struct(&[NAME_FIELD, DATA_FIELD]),
-        },
-        &V {
-            name: "Enum",
-            data: Data::Struct(&[
-                NAME_FIELD,
-                &field(
-                    "variants",
-                    &D::Seq {
-                        element: VARIANT,
-                        max_len: None,
-                    },
-                ),
-            ]),
-        },
-        &V {
-            name: "Array",
-            data: Data::Struct(&[&field("element", U32), &field("len", &D::U64)]),
-        },
+        &V::new(
+            "Seq",
+            Data::Struct(&[&F::new("element", U32), MAX_LEN_FIELD]),
+        ),
+        &V::new("Tuple", Data::Newtype(U32S)),
+        &V::new(
+            "Map",
+            Data::Struct(&[&F::new("key", U32), &F::new("val", U32), MAX_LEN_FIELD]),
+        ),
+        &V::new("Struct", Data::Struct(&[NAME_FIELD, DATA_FIELD])),
+        &V::new(
+            "Enum",
+            Data::Struct(&[NAME_FIELD, &F::new("variants", &D::seq(VARIANT, None))]),
+        ),
+        &V::new(
+            "Array",
+            Data::Struct(&[&F::new("element", U32), &F::new("len", &D::U64)]),
+        ),
     ],
-};
+);
 
 /// The schema of every form of a schema table
-const TABLE: &D = &D::Struct {
-    name: names::TABLE,
-    data: Data::Struct(&[
-        &field("version", U32),
-        &field("roots", U32S),
-        &field(
-            "nodes",
-            &D::Seq {
-                element: NODE,
-                max_len: None,
-            },
-        ),
-        &field("names", &D::String { max_len: None }),
+const TABLE: &D = &D::structure(
+    names::TABLE,
+    Data::Struct(&[
+        &F::new("version", U32),
+        &F::new("roots", U32S),
+        &F::new("nodes", &D::seq(NODE, None)),
+        &F::new("names", &D::string(None)),
     ]),
-};
+);
 
 impl Schema for SchemaTableRef<'_> {
     const SCHEMA: &'static D = TABLE;

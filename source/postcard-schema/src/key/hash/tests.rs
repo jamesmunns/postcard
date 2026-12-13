@@ -438,15 +438,9 @@ fn input_long_varints() {
 // schema[verify key.input.map]
 #[test]
 fn input_max_lengths() {
-    const SEQ: DataModelType = DataModelType::Seq {
-        element: &DataModelType::U8,
-        max_len: Some(3),
-    };
-    const MAP: DataModelType = DataModelType::Map {
-        key: &DataModelType::U8,
-        val: &DataModelType::Bool,
-        max_len: Some(4),
-    };
+    const SEQ: DataModelType = DataModelType::seq(&DataModelType::U8, Some(3));
+    const MAP: DataModelType =
+        DataModelType::map(&DataModelType::U8, &DataModelType::Bool, Some(4));
     let opt = NO_NAMES.with_max_len(true);
     let key_of = |ty| KeyInput::<(), Option<u64>>::new(0x02, vec![In::Schema(ty)]).key();
     let schema = |s: &DataModelType| hasher(&opt, &[Item::Schema(s)]);

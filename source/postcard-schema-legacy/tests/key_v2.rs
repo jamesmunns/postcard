@@ -381,7 +381,7 @@ fn legacy_kinds_convert_v0_2() {
     assert_eq!(v0_2(v0_2::OwnedDataModelType::Isize), T::I64);
     assert_eq!(
         v0_2(v0_2::OwnedDataModelType::ByteArray),
-        T::ByteArray { max_len: None }
+        T::byte_array(None)
     );
 }
 
@@ -396,17 +396,14 @@ fn legacy_kinds_convert_ng_v0_4() {
     assert_eq!(ng(Ng::Isize), T::I64);
     assert_eq!(
         ng(Ng::ByteArray { max_len: Some(3) }),
-        T::ByteArray { max_len: Some(3) }
+        T::byte_array(Some(3))
     );
     assert_eq!(
         ng(Ng::Seq {
             element: Box::new(Ng::U8),
             max_len: Some(4)
         }),
-        T::Seq {
-            element: Box::new(T::U8),
-            max_len: Some(4)
-        }
+        T::seq(T::U8, Some(4))
     );
     assert_eq!(
         ng(Ng::Map {
@@ -414,11 +411,7 @@ fn legacy_kinds_convert_ng_v0_4() {
             val: Box::new(Ng::Bool),
             max_len: Some(5)
         }),
-        T::Map {
-            key: Box::new(T::U8),
-            val: Box::new(T::Bool),
-            max_len: Some(5)
-        }
+        T::map(T::U8, T::Bool, Some(5))
     );
 }
 

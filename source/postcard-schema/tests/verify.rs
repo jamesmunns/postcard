@@ -97,10 +97,8 @@ mod as_bytes {
 }
 
 impl Schema for Bytes {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Bytes",
-        data: Data::Newtype(<Vec<u8>>::SCHEMA),
-    };
+    const SCHEMA: &'static DataModelType =
+        &DataModelType::structure("Bytes", Data::Newtype(<Vec<u8>>::SCHEMA));
 }
 
 #[test]
@@ -119,13 +117,8 @@ struct Named {
 }
 
 impl Schema for Named {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Named",
-        data: Data::Struct(&[&NamedField {
-            name: "b",
-            ty: u8::SCHEMA,
-        }]),
-    };
+    const SCHEMA: &'static DataModelType =
+        &DataModelType::structure("Named", Data::Struct(&[&NamedField::new("b", u8::SCHEMA)]));
 }
 
 #[test]
@@ -165,19 +158,13 @@ struct Skips {
 // `#[derive(Schema)]` rejects `skip_serializing_if`, so this is the schema it
 // would derive without the attribute.
 impl Schema for Skips {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Skips",
-        data: Data::Struct(&[
-            &NamedField {
-                name: "a",
-                ty: u8::SCHEMA,
-            },
-            &NamedField {
-                name: "b",
-                ty: <Option<u8>>::SCHEMA,
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "Skips",
+        Data::Struct(&[
+            &NamedField::new("a", u8::SCHEMA),
+            &NamedField::new("b", <Option<u8>>::SCHEMA),
         ]),
-    };
+    );
 }
 
 #[test]
@@ -211,10 +198,8 @@ impl<'de> Deserialize<'de> for TakesOne {
 }
 
 impl Schema for TakesOne {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "TakesOne",
-        data: Data::Tuple(&[u8::SCHEMA, u8::SCHEMA]),
-    };
+    const SCHEMA: &'static DataModelType =
+        &DataModelType::structure("TakesOne", Data::Tuple(&[u8::SCHEMA, u8::SCHEMA]));
 }
 
 #[test]

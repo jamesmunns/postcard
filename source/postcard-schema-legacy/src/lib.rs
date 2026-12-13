@@ -82,7 +82,7 @@ pub mod v0_2 {
     /// Returns [`SchemaKindUnsupported`](Unsupported) if the schema contains
     /// the `Schema` kind.
     pub fn convert(nt: &OwnedNamedType) -> Result<Current, Unsupported> {
-        let name = || nt.name.as_str().into();
+        let name = || nt.name.as_str();
         let ty = |t: &OwnedNamedType| convert(t).map(Box::new);
         let tys = |ts: &[OwnedNamedType]| ts.iter().map(convert).collect::<Result<Box<[_]>, _>>();
         Ok(match &nt.ty {
@@ -102,49 +102,34 @@ pub mod v0_2 {
             OwnedDataModelType::F32 => Current::F32,
             OwnedDataModelType::F64 => Current::F64,
             OwnedDataModelType::Char => Current::Char,
-            OwnedDataModelType::String => Current::String { max_len: None },
-            OwnedDataModelType::ByteArray => Current::ByteArray { max_len: None },
+            OwnedDataModelType::String => Current::string(None),
+            OwnedDataModelType::ByteArray => Current::byte_array(None),
             OwnedDataModelType::Option(t) => Current::Option(ty(t)?),
             OwnedDataModelType::Unit => Current::Unit,
-            OwnedDataModelType::UnitStruct => Current::Struct {
-                name: name(),
-                data: OwnedData::Unit,
-            },
-            OwnedDataModelType::NewtypeStruct(t) => Current::Struct {
-                name: name(),
-                data: OwnedData::Newtype(ty(t)?),
-            },
-            OwnedDataModelType::Seq(t) => Current::Seq {
-                element: ty(t)?,
-                max_len: None,
-            },
+            OwnedDataModelType::UnitStruct => Current::structure(name(), OwnedData::Unit),
+            OwnedDataModelType::NewtypeStruct(t) => {
+                Current::structure(name(), OwnedData::Newtype(ty(t)?))
+            }
+            OwnedDataModelType::Seq(t) => Current::seq(ty(t)?, None),
             OwnedDataModelType::Tuple(ts) => Current::Tuple(tys(ts)?),
-            OwnedDataModelType::TupleStruct(ts) => Current::Struct {
-                name: name(),
-                data: OwnedData::Tuple(tys(ts)?),
-            },
-            OwnedDataModelType::Map { key, val } => Current::Map {
-                key: ty(key)?,
-                val: ty(val)?,
-                max_len: None,
-            },
-            OwnedDataModelType::Struct(fields) => Current::Struct {
-                name: name(),
-                data: OwnedData::Struct(fields.iter().map(field).collect::<Result<_, _>>()?),
-            },
-            OwnedDataModelType::Enum(variants) => Current::Enum {
-                name: name(),
-                variants: variants.iter().map(variant).collect::<Result<_, _>>()?,
-            },
+            OwnedDataModelType::TupleStruct(ts) => {
+                Current::structure(name(), OwnedData::Tuple(tys(ts)?))
+            }
+            OwnedDataModelType::Map { key, val } => Current::map(ty(key)?, ty(val)?, None),
+            OwnedDataModelType::Struct(fields) => Current::structure(
+                name(),
+                OwnedData::Struct(fields.iter().map(field).collect::<Result<_, _>>()?),
+            ),
+            OwnedDataModelType::Enum(variants) => Current::enumeration(
+                name(),
+                variants.iter().map(variant).collect::<Result<_, _>>()?,
+            ),
             OwnedDataModelType::Schema => return Err(Unsupported),
         })
     }
 
     fn field(f: &OwnedNamedValue) -> Result<OwnedNamedField, Unsupported> {
-        Ok(OwnedNamedField {
-            name: f.name.as_str().into(),
-            ty: convert(&f.ty)?,
-        })
+        Ok(OwnedNamedField::new(f.name.as_str(), convert(&f.ty)?))
     }
 
     fn variant(v: &OwnedNamedVariant) -> Result<OwnedVariant, Unsupported> {
@@ -158,10 +143,7 @@ pub mod v0_2 {
                 OwnedData::Struct(fields.iter().map(field).collect::<Result<_, _>>()?)
             }
         };
-        Ok(OwnedVariant {
-            name: v.name.as_str().into(),
-            data,
-        })
+        Ok(OwnedVariant::new(v.name.as_str(), data))
     }
 }
 
@@ -219,36 +201,21 @@ pub mod ng_v0_4 {
             Ng::F32 => Current::F32,
             Ng::F64 => Current::F64,
             Ng::Char => Current::Char,
-            Ng::String { max_len } => Current::String { max_len: *max_len },
-            Ng::ByteArray { max_len } => Current::ByteArray { max_len: *max_len },
+            Ng::String { max_len } => Current::string(*max_len),
+            Ng::ByteArray { max_len } => Current::byte_array(*max_len),
             Ng::Option(t) => Current::Option(b(t)?),
             Ng::Unit => Current::Unit,
-            Ng::Seq { element, max_len } => Current::Seq {
-                element: b(element)?,
-                max_len: *max_len,
-            },
+            Ng::Seq { element, max_len } => Current::seq(b(element)?, *max_len),
             Ng::Tuple(ts) => Current::Tuple(ts.iter().map(convert).collect::<Result<_, _>>()?),
-            Ng::Map { key, val, max_len } => Current::Map {
-                key: b(key)?,
-                val: b(val)?,
-                max_len: *max_len,
-            },
-            Ng::Struct { name, data } => Current::Struct {
-                name: name.clone(),
-                data: convert_data(data)?,
-            },
-            Ng::Enum { name, variants } => Current::Enum {
-                name: name.clone(),
-                variants: variants
+            Ng::Map { key, val, max_len } => Current::map(b(key)?, b(val)?, *max_len),
+            Ng::Struct { name, data } => Current::structure(name.clone(), convert_data(data)?),
+            Ng::Enum { name, variants } => Current::enumeration(
+                name.clone(),
+                variants
                     .iter()
-                    .map(|v| {
-                        Ok(Var {
-                            name: v.name.clone(),
-                            data: convert_data(&v.data)?,
-                        })
-                    })
+                    .map(|v| Ok(Var::new(v.name.clone(), convert_data(&v.data)?)))
                     .collect::<Result<_, Unsupported>>()?,
-            },
+            ),
             Ng::Schema => return Err(Unsupported),
         })
     }
@@ -260,12 +227,7 @@ pub mod ng_v0_4 {
             OwnedData::Tuple(ts) => Data::Tuple(ts.iter().map(convert).collect::<Result<_, _>>()?),
             OwnedData::Struct(fs) => Data::Struct(
                 fs.iter()
-                    .map(|f| {
-                        Ok(Field {
-                            name: f.name.clone(),
-                            ty: convert(&f.ty)?,
-                        })
-                    })
+                    .map(|f| Ok(Field::new(f.name.clone(), convert(&f.ty)?)))
                     .collect::<Result<_, Unsupported>>()?,
             ),
         })

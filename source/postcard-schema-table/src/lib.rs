@@ -190,11 +190,11 @@ impl Counter {
                 self.ty(key);
                 self.ty(val);
             }
-            DataModelType::Struct { name, data } => {
+            DataModelType::Struct { name, data, .. } => {
                 self.names += name.len();
                 self.data(data);
             }
-            DataModelType::Enum { name, variants } => {
+            DataModelType::Enum { name, variants, .. } => {
                 self.names += name.len();
                 self.variants += variants.len();
                 let mut i = 0;
@@ -451,29 +451,33 @@ impl Writer<'_> {
             DataModelType::F32 => TableNode::F32,
             DataModelType::F64 => TableNode::F64,
             DataModelType::Char => TableNode::Char,
-            DataModelType::String { max_len } => TableNode::String {
+            DataModelType::String { max_len, .. } => TableNode::String {
                 max_len: to_u64_opt(*max_len),
             },
-            DataModelType::ByteArray { max_len } => TableNode::ByteArray {
+            DataModelType::ByteArray { max_len, .. } => TableNode::ByteArray {
                 max_len: to_u64_opt(*max_len),
             },
             DataModelType::Option(inner) => TableNode::Option(self.ty(inner)),
             DataModelType::Unit => TableNode::Unit,
-            DataModelType::Seq { element, max_len } => TableNode::Seq {
+            DataModelType::Seq {
+                element, max_len, ..
+            } => TableNode::Seq {
                 element: self.ty(element),
                 max_len: to_u64_opt(*max_len),
             },
             DataModelType::Tuple(tys) => self.tuple(tys),
-            DataModelType::Map { key, val, max_len } => TableNode::Map {
+            DataModelType::Map {
+                key, val, max_len, ..
+            } => TableNode::Map {
                 key: self.ty(key),
                 val: self.ty(val),
                 max_len: to_u64_opt(*max_len),
             },
-            DataModelType::Struct { name, data } => TableNode::Struct {
+            DataModelType::Struct { name, data, .. } => TableNode::Struct {
                 name: self.name(name),
                 data: self.data(data),
             },
-            DataModelType::Enum { name, variants } => {
+            DataModelType::Enum { name, variants, .. } => {
                 let name = self.name(name);
                 let base = self.v_stack;
                 let mut i = 0;

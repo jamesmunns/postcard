@@ -47,6 +47,35 @@
 //!
 //! [postcard-schema-table]: https://docs.rs/postcard-schema-table
 //!
+//! ## Writing `Schema` implementations by hand
+//!
+//! A type the derive can't describe implements [`Schema`] by building its
+//! [`DataModelType`](schema::DataModelType) with the constructors on the
+//! [`schema`] types. Those types are `#[non_exhaustive]`, so they can't be
+//! built with struct literals, and matches on them need `..`.
+//!
+//! ```rust
+//! use postcard_schema::{
+//!     schema::{Data, DataModelType, NamedField},
+//!     Schema,
+//! };
+//!
+//! /// Serialized as `{ id: u32, readings: [u16] }`, with at most 8 readings.
+//! struct Samples {
+//!     // ...
+//! }
+//!
+//! impl Schema for Samples {
+//!     const SCHEMA: &'static DataModelType = &DataModelType::structure(
+//!         "Samples",
+//!         Data::Struct(&[
+//!             &NamedField::new("id", u32::SCHEMA),
+//!             &NamedField::new("readings", &DataModelType::seq(u16::SCHEMA, Some(8))),
+//!         ]),
+//!     );
+//! }
+//! ```
+//!
 //! ## Verifying `Schema` implementations
 //!
 //! A hand-written `Schema` implementation that disagrees with its type's actual
@@ -285,11 +314,11 @@ pub mod __private {
     }
 
     impl SerdeBytes for [u8] {
-        const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: None };
+        const SCHEMA: &'static DataModelType = &DataModelType::byte_array(None);
     }
 
     impl<const N: usize> SerdeBytes for [u8; N] {
-        const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: Some(N) };
+        const SCHEMA: &'static DataModelType = &DataModelType::byte_array(Some(N));
     }
 
     impl<T: SerdeBytes + ?Sized> SerdeBytes for &T {
@@ -316,7 +345,7 @@ pub mod __private {
         };
 
         impl SerdeBytes for Vec<u8> {
-            const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: None };
+            const SCHEMA: &'static DataModelType = &DataModelType::byte_array(None);
         }
 
         impl<T: SerdeBytes + ?Sized> SerdeBytes for Box<T> {

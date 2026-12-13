@@ -283,10 +283,7 @@ struct ShortSeq;
 
 impl Schema for ShortSeq {
     const SCHEMA: &'static postcard_schema::schema::DataModelType =
-        &postcard_schema::schema::DataModelType::Seq {
-            element: u8::SCHEMA,
-            max_len: Some(4),
-        };
+        &postcard_schema::schema::DataModelType::seq(u8::SCHEMA, Some(4));
 }
 
 /// A map of at most four `u8`s to `u8`s
@@ -294,11 +291,7 @@ struct ShortMap;
 
 impl Schema for ShortMap {
     const SCHEMA: &'static postcard_schema::schema::DataModelType =
-        &postcard_schema::schema::DataModelType::Map {
-            key: u8::SCHEMA,
-            val: u8::SCHEMA,
-            max_len: Some(4),
-        };
+        &postcard_schema::schema::DataModelType::map(u8::SCHEMA, u8::SCHEMA, Some(4));
 }
 
 /// Every kind of type, and maximum lengths
@@ -748,10 +741,7 @@ mod malformed {
         let mut t = table(nodes, "ab");
         // a repeated root
         t.roots = vec![3, 4, 6, 6];
-        let unit = || T::Struct {
-            name: "b".into(),
-            data: postcard_schema::schema::OwnedData::Unit,
-        };
+        let unit = || T::structure("b", postcard_schema::schema::OwnedData::Unit);
         assert_eq!(
             t.decode_with_limits(&max_nodes(100)),
             Ok(vec![
@@ -1212,18 +1202,14 @@ fn const_encoding_matches_postcard() {
 fn runtime_builder_is_linear() {
     use postcard_schema::schema::{OwnedData, OwnedNamedField};
     let fields: Vec<OwnedNamedField> = (0..200_000)
-        .map(|i| OwnedNamedField {
-            name: format!("field_{i}").into(),
-            ty: OwnedDataModelType::Seq {
-                element: Box::new(OwnedDataModelType::U8),
-                max_len: Some(i),
-            },
+        .map(|i| {
+            OwnedNamedField::new(
+                format!("field_{i}"),
+                OwnedDataModelType::seq(OwnedDataModelType::U8, Some(i)),
+            )
         })
         .collect();
-    let ty = OwnedDataModelType::Struct {
-        name: "Wide".into(),
-        data: OwnedData::Struct(fields.into()),
-    };
+    let ty = OwnedDataModelType::structure("Wide", OwnedData::Struct(fields.into()));
     let start = std::time::Instant::now();
     let config = super::TableLimits {
         max_nodes: 1_000_000,
