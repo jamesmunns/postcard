@@ -35,6 +35,8 @@ cargo_test --features=alloc,custom-errors,derive,nalgebra-v0_33,nalgebra-v0_34,h
 # feature-gated ones.
 cargo clippy --manifest-path source/postcard-schema/Cargo.toml --all-targets --all-features -- --deny=warnings
 cargo test --manifest-path source/postcard-schema/Cargo.toml --all-features
+cargo clippy --manifest-path source/postcard-schema-legacy/Cargo.toml --all-targets --all-features -- --deny=warnings
+cargo test --manifest-path source/postcard-schema-legacy/Cargo.toml --all-features
 
 # NOTE: we exclude postcard-dyn for these checks because it is std-only
 

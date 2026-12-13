@@ -103,15 +103,11 @@
 //!
 //! # Talking to older peers
 //!
-//! The [`legacy`] module, behind its own features, is only for talking to peers
-//! built with an older version. New code doesn't need it.
+//! The [postcard-schema-legacy] crate computes the version 2 keys and reads the
+//! schemas of peers built with postcard-schema 0.2 or postcard-schema-ng 0.4.
+//! New code doesn't need it.
 //!
-//! | Feature                 | Enables                                                                           |
-//! |---                      |---                                                                                |
-//! | `legacy-key-v2`         | [`legacy::key_v2`], to compute the version 2 keys that older peers use            |
-//! | `legacy-schema-v0_2`    | [`legacy::v0_2`], to read the schemas that postcard-schema 0.2 devices send       |
-//! | `legacy-schema-ng-v0_4` | [`legacy::ng_v0_4`], to read the schemas that postcard-schema-ng 0.4 devices send |
-//!
+//! [postcard-schema-legacy]: https://docs.rs/postcard-schema-legacy
 //! [postcard]: https://docs.rs/postcard
 //! [postcard-schema specification]: https://postcard.rs/schema/0.1/
 //! [`DataModelType`]: schema::DataModelType
@@ -120,20 +116,6 @@
 
 mod impls;
 pub mod key;
-#[cfg(any(
-    feature = "legacy-key-v2",
-    feature = "legacy-schema-v0_2",
-    feature = "legacy-schema-ng-v0_4"
-))]
-#[cfg_attr(
-    docsrs,
-    doc(cfg(any(
-        feature = "legacy-key-v2",
-        feature = "legacy-schema-v0_2",
-        feature = "legacy-schema-ng-v0_4"
-    )))
-)]
-pub mod legacy;
 pub mod schema;
 pub mod table;
 

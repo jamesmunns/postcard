@@ -8,4 +8,5 @@ members = [
     "source/postcard-dyn",
     "source/postcard-heapless",
     "source/postcard-schema",
+    "source/postcard-schema-legacy",
 ]
