@@ -43,7 +43,7 @@ impl_schema![
     f32: DataModelType::F32,
     f64: DataModelType::F64,
     char: DataModelType::Char,
-    str: DataModelType::String { max_len: None },
+    str: DataModelType::string(None),
     (): DataModelType::Unit,
     i16: DataModelType::I16, i32: DataModelType::I32, i64: DataModelType::I64, i128: DataModelType::I128,
     u16: DataModelType::U16, u32: DataModelType::U32, u64: DataModelType::U64, u128: DataModelType::U128,
@@ -74,19 +74,13 @@ impl<T: Schema> Schema for Option<T> {
 }
 
 impl<T: Schema, E: Schema> Schema for Result<T, E> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Enum {
-        name: "Result",
-        variants: &[
-            &Variant {
-                name: "Ok",
-                data: Data::Newtype(T::SCHEMA),
-            },
-            &Variant {
-                name: "Err",
-                data: Data::Newtype(E::SCHEMA),
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::enumeration(
+        "Result",
+        &[
+            &Variant::new("Ok", Data::Newtype(T::SCHEMA)),
+            &Variant::new("Err", Data::Newtype(E::SCHEMA)),
         ],
-    };
+    );
 }
 
 impl<T: Schema + ?Sized> Schema for &'_ T {
@@ -94,10 +88,7 @@ impl<T: Schema + ?Sized> Schema for &'_ T {
 }
 
 impl<T: Schema> Schema for [T] {
-    const SCHEMA: &'static DataModelType = &DataModelType::Seq {
-        element: T::SCHEMA,
-        max_len: None,
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::seq(T::SCHEMA, None);
 }
 
 impl<T: Schema, const N: usize> Schema for [T; N] {
@@ -105,55 +96,37 @@ impl<T: Schema, const N: usize> Schema for [T; N] {
 }
 
 impl<T: Schema> Schema for Range<T> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Range",
-        data: Data::Struct(&[
-            &NamedField {
-                name: "start",
-                ty: T::SCHEMA,
-            },
-            &NamedField {
-                name: "end",
-                ty: T::SCHEMA,
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "Range",
+        Data::Struct(&[
+            &NamedField::new("start", T::SCHEMA),
+            &NamedField::new("end", T::SCHEMA),
         ]),
-    };
+    );
 }
 
 impl<T: Schema> Schema for RangeInclusive<T> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "RangeInclusive",
-        data: Data::Struct(&[
-            &NamedField {
-                name: "start",
-                ty: T::SCHEMA,
-            },
-            &NamedField {
-                name: "end",
-                ty: T::SCHEMA,
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "RangeInclusive",
+        Data::Struct(&[
+            &NamedField::new("start", T::SCHEMA),
+            &NamedField::new("end", T::SCHEMA),
         ]),
-    };
+    );
 }
 
 impl<T: Schema> Schema for RangeFrom<T> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "RangeFrom",
-        data: Data::Struct(&[&NamedField {
-            name: "start",
-            ty: T::SCHEMA,
-        }]),
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "RangeFrom",
+        Data::Struct(&[&NamedField::new("start", T::SCHEMA)]),
+    );
 }
 
 impl<T: Schema> Schema for RangeTo<T> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "RangeTo",
-        data: Data::Struct(&[&NamedField {
-            name: "end",
-            ty: T::SCHEMA,
-        }]),
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "RangeTo",
+        Data::Struct(&[&NamedField::new("end", T::SCHEMA)]),
+    );
 }
 
 // serde writes the octets as a `[u8; 4]`
@@ -167,19 +140,13 @@ impl Schema for core::net::Ipv6Addr {
 }
 
 impl Schema for core::net::IpAddr {
-    const SCHEMA: &'static DataModelType = &DataModelType::Enum {
-        name: "IpAddr",
-        variants: &[
-            &Variant {
-                name: "V4",
-                data: Data::Newtype(core::net::Ipv4Addr::SCHEMA),
-            },
-            &Variant {
-                name: "V6",
-                data: Data::Newtype(core::net::Ipv6Addr::SCHEMA),
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::enumeration(
+        "IpAddr",
+        &[
+            &Variant::new("V4", Data::Newtype(core::net::Ipv4Addr::SCHEMA)),
+            &Variant::new("V6", Data::Newtype(core::net::Ipv6Addr::SCHEMA)),
         ],
-    };
+    );
 }
 
 // serde writes an `(ip, port)` tuple
@@ -193,19 +160,13 @@ impl Schema for core::net::SocketAddrV6 {
 }
 
 impl Schema for core::net::SocketAddr {
-    const SCHEMA: &'static DataModelType = &DataModelType::Enum {
-        name: "SocketAddr",
-        variants: &[
-            &Variant {
-                name: "V4",
-                data: Data::Newtype(core::net::SocketAddrV4::SCHEMA),
-            },
-            &Variant {
-                name: "V6",
-                data: Data::Newtype(core::net::SocketAddrV6::SCHEMA),
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::enumeration(
+        "SocketAddr",
+        &[
+            &Variant::new("V4", Data::Newtype(core::net::SocketAddrV4::SCHEMA)),
+            &Variant::new("V6", Data::Newtype(core::net::SocketAddrV6::SCHEMA)),
         ],
-    };
+    );
 }
 
 impl<T: Schema> Schema for core::num::Wrapping<T> {
@@ -217,28 +178,19 @@ impl<T: Schema> Schema for core::num::Saturating<T> {
 }
 
 impl Schema for Duration {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Duration",
-        data: Data::Struct(&[
-            &NamedField {
-                name: "secs",
-                ty: u64::SCHEMA,
-            },
-            &NamedField {
-                name: "nanos",
-                ty: u32::SCHEMA,
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "Duration",
+        Data::Struct(&[
+            &NamedField::new("secs", u64::SCHEMA),
+            &NamedField::new("nanos", u32::SCHEMA),
         ]),
-    };
+    );
 }
 
 impl<T: ?Sized> Schema for PhantomData<T> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "PhantomData",
-        data: Data::Unit,
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::structure("PhantomData", Data::Unit);
 }
 
 impl Schema for Arguments<'_> {
-    const SCHEMA: &'static crate::schema::DataModelType = &DataModelType::String { max_len: None };
+    const SCHEMA: &'static crate::schema::DataModelType = &DataModelType::string(None);
 }

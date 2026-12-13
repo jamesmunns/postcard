@@ -4,10 +4,10 @@
 
 use postcard_schema::{
     key::{Item, Options, OwnedItem},
-    legacy::key_v2::Flavor,
     schema::OwnedDataModelType,
     Schema,
 };
+use postcard_schema_legacy::key_v2::Flavor;
 use postcard_schema_ng_v0_4 as ng_crate;
 use postcard_schema_v0_2 as v0_2_crate;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -108,14 +108,6 @@ types! {
         b: Option<Result<(), E>>,
     }
 
-    #[cfg(all(
-        feature = "heapless-v0_8",
-        feature = "nalgebra-v0_33",
-        feature = "chrono-v0_4",
-        feature = "fixed-v1_0",
-        feature = "uuid-v1_0",
-        feature = "serde-big-array-v0_5"
-    ))]
     pub struct Feat {
         a: heapless_v0_8::Vec<u8, 4>,
         b: heapless_v0_8::String<8>,
@@ -225,14 +217,6 @@ fn result_differs_by_flavor() {
 }
 
 /// The impls for other crates' types
-#[cfg(all(
-    feature = "heapless-v0_8",
-    feature = "nalgebra-v0_33",
-    feature = "chrono-v0_4",
-    feature = "fixed-v1_0",
-    feature = "uuid-v1_0",
-    feature = "serde-big-array-v0_5"
-))]
 #[test]
 fn matches_published_features() {
     check!("features", derived Feat);
@@ -244,10 +228,10 @@ fn matches_published_features() {
 ///
 /// The `Schema` kind is found wherever it is, so converting any type that
 /// contains it fails.
-#[cfg(feature = "legacy-schema-v0_2")]
+#[cfg(feature = "schema-v0_2")]
 #[test]
 fn schema_kind_unsupported_v0_2() {
-    use postcard_schema::legacy::{
+    use postcard_schema_legacy::{
         v0_2::{
             OwnedDataModelType as Ty, OwnedDataModelVariant as Var, OwnedNamedType,
             OwnedNamedValue, OwnedNamedVariant,
@@ -257,7 +241,7 @@ fn schema_kind_unsupported_v0_2() {
     type Data = self::v0_2::OwnedSchemaData<OwnedNamedType>;
     let nt: OwnedNamedType = <Data as v0_2_crate::Schema>::SCHEMA.into();
     assert_eq!(
-        OwnedDataModelType::try_from(&nt),
+        postcard_schema_legacy::v0_2::convert(&nt),
         Err(SchemaKindUnsupported)
     );
 
@@ -300,7 +284,7 @@ fn schema_kind_unsupported_v0_2() {
     for ty in positions {
         let nt = named(ty);
         assert_eq!(
-            OwnedDataModelType::try_from(&nt),
+            postcard_schema_legacy::v0_2::convert(&nt),
             Err(SchemaKindUnsupported),
             "{nt:?}"
         );
@@ -308,17 +292,17 @@ fn schema_kind_unsupported_v0_2() {
 }
 
 /// As [`schema_kind_unsupported_v0_2`], for postcard-schema-ng 0.4.
-#[cfg(feature = "legacy-schema-ng-v0_4")]
+#[cfg(feature = "schema-ng-v0_4")]
 #[test]
 fn schema_kind_unsupported_ng_v0_4() {
-    use postcard_schema::legacy::{
+    use postcard_schema_legacy::{
         ng_v0_4::{OwnedData, OwnedDataModelType as Ty, OwnedNamedField, OwnedVariant},
         SchemaKindUnsupported,
     };
     type Data = ng::OwnedSchemaData<Ty>;
     let ty: Ty = <Data as ng_crate::Schema>::SCHEMA.into();
     assert_eq!(
-        OwnedDataModelType::try_from(&ty),
+        postcard_schema_legacy::ng_v0_4::convert(&ty),
         Err(SchemaKindUnsupported)
     );
 
@@ -372,7 +356,7 @@ fn schema_kind_unsupported_ng_v0_4() {
     }
     for ty in positions {
         assert_eq!(
-            OwnedDataModelType::try_from(&ty),
+            postcard_schema_legacy::ng_v0_4::convert(&ty),
             Err(SchemaKindUnsupported),
             "{ty:?}"
         );
@@ -381,48 +365,45 @@ fn schema_kind_unsupported_ng_v0_4() {
 
 /// The kinds that this version doesn't have become the kinds with the same
 /// encoding, and maximum lengths are kept where the older crate had them.
-#[cfg(feature = "legacy-schema-v0_2")]
+#[cfg(feature = "schema-v0_2")]
 #[test]
 fn legacy_kinds_convert_v0_2() {
-    use postcard_schema::legacy::v0_2;
+    use postcard_schema_legacy::v0_2;
     use OwnedDataModelType as T;
     let v0_2 = |ty| {
         let nt = v0_2::OwnedNamedType {
             name: "t".into(),
             ty,
         };
-        OwnedDataModelType::try_from(&nt).unwrap()
+        postcard_schema_legacy::v0_2::convert(&nt).unwrap()
     };
     assert_eq!(v0_2(v0_2::OwnedDataModelType::Usize), T::U64);
     assert_eq!(v0_2(v0_2::OwnedDataModelType::Isize), T::I64);
     assert_eq!(
         v0_2(v0_2::OwnedDataModelType::ByteArray),
-        T::ByteArray { max_len: None }
+        T::byte_array(None)
     );
 }
 
 /// As [`legacy_kinds_convert_v0_2`], for postcard-schema-ng 0.4.
-#[cfg(feature = "legacy-schema-ng-v0_4")]
+#[cfg(feature = "schema-ng-v0_4")]
 #[test]
 fn legacy_kinds_convert_ng_v0_4() {
-    use postcard_schema::legacy::ng_v0_4::OwnedDataModelType as Ng;
+    use postcard_schema_legacy::ng_v0_4::OwnedDataModelType as Ng;
     use OwnedDataModelType as T;
-    let ng = |ty: Ng| OwnedDataModelType::try_from(&ty).unwrap();
+    let ng = |ty: Ng| postcard_schema_legacy::ng_v0_4::convert(&ty).unwrap();
     assert_eq!(ng(Ng::Usize), T::U64);
     assert_eq!(ng(Ng::Isize), T::I64);
     assert_eq!(
         ng(Ng::ByteArray { max_len: Some(3) }),
-        T::ByteArray { max_len: Some(3) }
+        T::byte_array(Some(3))
     );
     assert_eq!(
         ng(Ng::Seq {
             element: Box::new(Ng::U8),
             max_len: Some(4)
         }),
-        T::Seq {
-            element: Box::new(T::U8),
-            max_len: Some(4)
-        }
+        T::seq(T::U8, Some(4))
     );
     assert_eq!(
         ng(Ng::Map {
@@ -430,11 +411,7 @@ fn legacy_kinds_convert_ng_v0_4() {
             val: Box::new(Ng::Bool),
             max_len: Some(5)
         }),
-        T::Map {
-            key: Box::new(T::U8),
-            val: Box::new(T::Bool),
-            max_len: Some(5)
-        }
+        T::map(T::U8, T::Bool, Some(5))
     );
 }
 
@@ -482,16 +459,16 @@ fn max_len_matches_ng() {
 /// A schema that a postcard-schema 0.2 device sends, once converted, gives the
 /// key that postcard-schema 0.2 computes, including for the types that this
 /// version describes differently.
-#[cfg(feature = "legacy-schema-v0_2")]
+#[cfg(feature = "schema-v0_2")]
 #[test]
 fn converted_v0_2_schemas_match() {
-    use postcard_schema::legacy::v0_2::OwnedNamedType;
+    use postcard_schema_legacy::v0_2::OwnedNamedType;
     use std::net::{Ipv4Addr, SocketAddr};
 
     #[track_caller]
     fn converts<T: v0_2_crate::Schema + ?Sized>(path: &str) {
         let nt: OwnedNamedType = T::SCHEMA.into();
-        let ty = OwnedDataModelType::try_from(&nt).unwrap();
+        let ty = postcard_schema_legacy::v0_2::convert(&nt).unwrap();
         let key = V0_2.key_owned(
             &Options::DEFAULT,
             &[OwnedItem::String(path), OwnedItem::Schema(&ty)],
@@ -522,16 +499,16 @@ fn converted_v0_2_schemas_match() {
 /// A schema that a postcard-schema-ng 0.4 device sends, once converted,
 /// gives the key that postcard-schema-ng 0.4 computes, with and without
 /// maximum lengths (temperance hashes with them).
-#[cfg(feature = "legacy-schema-ng-v0_4")]
+#[cfg(feature = "schema-ng-v0_4")]
 #[test]
 fn converted_ng_v0_4_schemas_match() {
     use ng_crate::key::hash::{fnv1a64::hasher, HashItem, HashOptions};
-    use postcard_schema::legacy::ng_v0_4::OwnedDataModelType as NgOwned;
+    use postcard_schema_legacy::ng_v0_4::OwnedDataModelType as NgOwned;
 
     #[track_caller]
     fn converts<T: ng_crate::Schema + ?Sized>(path: &str) {
         let ng: NgOwned = T::SCHEMA.into();
-        let ty = OwnedDataModelType::try_from(&ng).unwrap();
+        let ty = postcard_schema_legacy::ng_v0_4::convert(&ng).unwrap();
         for max_len in [false, true] {
             let mut ng_opt = HashOptions::DEFAULT;
             ng_opt.hash_max_size = max_len;

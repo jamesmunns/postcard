@@ -48,19 +48,13 @@ impl<T: Schema + nalgebra_v0_33::Scalar, const D: usize> Schema
 impl<T: Schema + nalgebra_v0_33::Scalar, R: Schema, const D: usize> Schema
     for nalgebra_v0_33::Isometry<T, R, D>
 {
-    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-        name: "Isometry",
-        data: Data::Struct(&[
-            &NamedField {
-                name: "rotation",
-                ty: R::SCHEMA,
-            },
-            &NamedField {
-                name: "translation",
-                ty: nalgebra_v0_33::Translation::<T, D>::SCHEMA,
-            },
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "Isometry",
+        Data::Struct(&[
+            &NamedField::new("rotation", R::SCHEMA),
+            &NamedField::new("translation", nalgebra_v0_33::Translation::<T, D>::SCHEMA),
         ]),
-    };
+    );
 }
 
 /// Const version of the const-unstable [`<[[T; N]]>::as_flattened()`]

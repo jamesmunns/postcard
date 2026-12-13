@@ -25,7 +25,7 @@ use super::{NameRef, SchemaTable, SchemaTableRef, TableData, TableNode};
 /// ## Example
 ///
 /// ```rust
-/// use postcard_schema::table::ConstWriter;
+/// use postcard_schema_table::ConstWriter;
 ///
 /// const fn write(w: &mut ConstWriter<'_>) {
 ///     w.u32(300);

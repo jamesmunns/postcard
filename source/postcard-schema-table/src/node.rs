@@ -44,13 +44,13 @@ pub struct Span {
 /// The contents of a struct or variant in a [`SchemaTable`](super::SchemaTable)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TableData {
-    /// [`Data::Unit`](crate::schema::Data::Unit)
+    /// [`Data::Unit`](postcard_schema::schema::Data::Unit)
     Unit,
-    /// [`Data::Newtype`](crate::schema::Data::Newtype), with the node index of its type
+    /// [`Data::Newtype`](postcard_schema::schema::Data::Newtype), with the node index of its type
     Newtype(u32),
-    /// [`Data::Tuple`](crate::schema::Data::Tuple), with a span of [`SchemaTable::children`](super::SchemaTable::children)
+    /// [`Data::Tuple`](postcard_schema::schema::Data::Tuple), with a span of [`SchemaTable::children`](super::SchemaTable::children)
     Tuple(Span),
-    /// [`Data::Struct`](crate::schema::Data::Struct), with a span of [`SchemaTable::fields`](super::SchemaTable::fields)
+    /// [`Data::Struct`](postcard_schema::schema::Data::Struct), with a span of [`SchemaTable::fields`](super::SchemaTable::fields)
     Struct(Span),
 }
 

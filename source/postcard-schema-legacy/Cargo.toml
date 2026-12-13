@@ -1,0 +1,135 @@
+[package]
+name = "postcard-schema-legacy"
+version = "1.0.0-rc.3"
+authors = ["James Munns <me@jamesmunns.com>"]
+edition = "2021"
+rust-version = "1.88"
+readme = "README.md"
+repository = "https://github.com/jamesmunns/postcard"
+description = "Keys and schemas of older postcard-schema versions, for talking to older peers"
+license = "MIT OR Apache-2.0"
+categories = [
+    "embedded",
+    "no-std",
+]
+keywords = [
+    "serde",
+    "postcard",
+    "schema",
+]
+documentation = "https://docs.rs/postcard-schema-legacy/"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies.postcard-schema]
+version = "1.0.0-rc.3"
+path = "../postcard-schema"
+
+[dependencies.postcard-schema_v0_2]
+package = "postcard-schema"
+version = "0.2.6"
+default-features = false
+features = ["alloc"]
+optional = true
+
+[dependencies.postcard-schema-ng_v0_4]
+package = "postcard-schema-ng"
+version = "0.4.1"
+default-features = false
+features = ["alloc"]
+optional = true
+
+[features]
+default = []
+alloc = ["postcard-schema/alloc"]
+std = ["alloc", "postcard-schema/std"]
+# postcard-schema 0.2's owned schema types, to read schemas from older devices
+schema-v0_2 = ["std", "dep:postcard-schema_v0_2"]
+# postcard-schema-ng 0.4's owned schema types, to read schemas from older devices
+schema-ng-v0_4 = ["std", "dep:postcard-schema-ng_v0_4"]
+
+[dev-dependencies.postcard-schema]
+path = "../postcard-schema"
+version = "1.0.0-rc.3"
+features = [
+    "derive",
+    "std",
+    "chrono-v0_4",
+    "fixed-v1_0",
+    "heapless-v0_8",
+    "nalgebra-v0_33",
+    "serde-big-array-v0_5",
+    "uuid-v1_0",
+]
+
+[dev-dependencies.serde]
+version = "1.0"
+features = ["derive"]
+
+[dev-dependencies.heapless_v0_8]
+package = "heapless"
+version = "0.8"
+default-features = false
+
+[dev-dependencies.nalgebra_v0_33]
+package = "nalgebra"
+version = "0.33.0"
+default-features = false
+
+[dev-dependencies.chrono_v0_4]
+package = "chrono"
+version = "0.4"
+default-features = false
+
+[dev-dependencies.fixed_v1_0]
+package = "fixed"
+version = "1.0"
+default-features = false
+
+[dev-dependencies.uuid_v1_0]
+package = "uuid"
+version = "1.0"
+default-features = false
+
+[dev-dependencies.serde-big-array_v0_5]
+package = "serde-big-array"
+version = "0.5.1"
+
+# The crates that version 2 keys must match, for tests/key_v2.rs
+[dev-dependencies.postcard-schema_v0_2]
+package = "postcard-schema"
+version = "0.2.6"
+features = [
+    "derive",
+    "use-std",
+    "core-net",
+    "core-num-saturating",
+    "chrono-v0_4",
+    "fixed-v1_0",
+    "heapless-v0_8",
+    "nalgebra-v0_33",
+    "serde-big-array-v0_5",
+    "uuid-v1_0",
+]
+
+[dev-dependencies.postcard-schema-ng_v0_4]
+package = "postcard-schema-ng"
+version = "0.4.1"
+features = [
+    "derive",
+    "use-std",
+    "core-net",
+    "core-num-saturating",
+    "chrono-v0_4",
+    "fixed-v1_0",
+    "heapless-v0_8",
+    "nalgebra-v0_33",
+    "serde-big-array-v0_5",
+    "uuid-v1_0",
+]
+
+[[test]]
+name = "key_v2"
+required-features = ["std"]

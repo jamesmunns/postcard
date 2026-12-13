@@ -30,15 +30,15 @@
 //!   kind, such as postcard-rpc's `postcard-rpc/schema/data` topic.
 //!
 //! For those, use the old key directly with
-//! [`Key::from_bytes`](crate::key::Key::from_bytes).
+//! [`Key::from_bytes`](postcard_schema::key::Key::from_bytes).
 //!
 //! [`Options::max_len`] is honoured with [`Flavor::PostcardSchemaNgV0_4`], as
 //! `hash_max_size` was, and ignored with [`Flavor::PostcardSchemaV0_2`],
 //! which had no maximum lengths. [`Options::names`] is always ignored:
 //! version 2 always includes field and variant names.
 
-use crate::key::{Item, Key, Options};
-use crate::schema::{Data, DataModelType, NamedField, Variant};
+use postcard_schema::key::{Item, Key, Options};
+use postcard_schema::schema::{Data, DataModelType, NamedField, Variant};
 
 /// Which crate's version 2 keys to match
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +52,11 @@ pub enum Flavor {
 impl Flavor {
     /// The version 2 key of `items`, with `options`, as this flavor's crate
     /// computes it
+    ///
+    /// # Panics
+    ///
+    /// Panics if `items` has a kind of [`Item`] that version 2 doesn't have;
+    /// all of today's kinds have version 2 keys.
     pub const fn key(self, options: &Options, items: &[Item<'_>]) -> Key {
         Key::from_bytes(hasher(self, options, items))
     }
@@ -59,9 +64,13 @@ impl Flavor {
     /// The version 2 key of `items`, with `options`, for owned schemas
     ///
     /// This gives the same key as [`Flavor::key`] for the equivalent borrowed
-    /// items.
+    /// items, and panics in the same cases.
     #[cfg(any(feature = "std", feature = "alloc"))]
-    pub const fn key_owned(self, options: &Options, items: &[crate::key::OwnedItem<'_>]) -> Key {
+    pub const fn key_owned(
+        self,
+        options: &Options,
+        items: &[postcard_schema::key::OwnedItem<'_>],
+    ) -> Key {
         Key::from_bytes(owned::hasher(self, options, items))
     }
 
@@ -210,8 +219,8 @@ impl Cfg {
     }
 }
 
-/// Version 2 of [`key_hasher!`](super): the same shape, with version 2's tags,
-/// no lengths or counts, and the differences of each [`Flavor`].
+/// Version 2 of postcard-schema's own key hasher: the same shape, with version
+/// 2's tags, no lengths or counts, and the differences of each [`Flavor`].
 macro_rules! key_hasher_v2 {
     ($item:ident, $dmt:ident, $data:ident, $variant:ident, $field:ident) => {
         /// Hash a sequence of items with version 2
@@ -223,6 +232,10 @@ macro_rules! key_hasher_v2 {
                 state = match items[idx] {
                     $item::String(s) => state.bytes(s.as_bytes()),
                     $item::Schema(ty) => hash_ty(cfg, state, ty),
+                    // `Item` is `#[non_exhaustive]`; version 2 has only strings
+                    // and schemas, so a newer kind of item can't have a version
+                    // 2 key.
+                    _ => panic!("this kind of item has no version 2 key"),
                 };
                 idx += 1;
             }
@@ -245,17 +258,19 @@ macro_rules! key_hasher_v2 {
                 $dmt::F32 => state.byte(tag::F32),
                 $dmt::F64 => state.byte(tag::F64),
                 $dmt::Char => state.byte(tag::CHAR),
-                $dmt::String { max_len } => state.byte(tag::STRING).max_len(cfg.max_len, *max_len),
+                $dmt::String { max_len, .. } => {
+                    state.byte(tag::STRING).max_len(cfg.max_len, *max_len)
+                }
                 $dmt::ByteArray { .. } if cfg.flavor.is_v0_2() => state.byte(tag::BYTE_ARRAY_V0_2),
-                $dmt::ByteArray { max_len } => state
+                $dmt::ByteArray { max_len, .. } => state
                     .byte(tag::SEQ)
                     .byte(tag::U8)
                     .max_len(cfg.max_len, *max_len),
                 $dmt::Option(t) => hash_ty(cfg, state.byte(tag::OPTION), t),
                 $dmt::Unit => state.byte(tag::UNIT),
-                $dmt::Seq { element, max_len } => {
-                    hash_ty(cfg, state.byte(tag::SEQ), element).max_len(cfg.max_len, *max_len)
-                }
+                $dmt::Seq {
+                    element, max_len, ..
+                } => hash_ty(cfg, state.byte(tag::SEQ), element).max_len(cfg.max_len, *max_len),
                 $dmt::Tuple(ts) => {
                     let mut state = state.byte(tag::TUPLE);
                     let mut idx = 0;
@@ -265,7 +280,9 @@ macro_rules! key_hasher_v2 {
                     }
                     state
                 }
-                $dmt::Map { key, val, max_len } => {
+                $dmt::Map {
+                    key, val, max_len, ..
+                } => {
                     let state = hash_ty(cfg, state.byte(tag::MAP), key);
                     hash_ty(cfg, state, val).max_len(cfg.max_len, *max_len)
                 }
@@ -273,14 +290,15 @@ macro_rules! key_hasher_v2 {
                 $dmt::Struct {
                     name,
                     data: $data::Struct(fields),
+                    ..
                 } if fields.len() == 1
                     && str_eq(&*fields[0].name, "bits")
                     && is_fixed_name(&*name) =>
                 {
                     hash_ty(cfg, state, &fields[0].ty)
                 }
-                $dmt::Struct { name: _, data } => hash_data(cfg, state, data, tag::STRUCT_TAGS),
-                $dmt::Enum { name, variants } => {
+                $dmt::Struct { data, .. } => hash_data(cfg, state, data, tag::STRUCT_TAGS),
+                $dmt::Enum { name, variants, .. } => {
                     // postcard-schema 0.2 described `Ok` and `Err` as tuple
                     // variants of one field
                     let result_v0_2 = cfg.flavor.is_v0_2()
@@ -345,8 +363,8 @@ pub(crate) mod owned {
     //! Version 2 key hashing for [`OwnedDataModelType`]
 
     use super::{is_fixed_name, str_eq, tag, Cfg, Flavor, Options, State, BASIS};
-    use crate::key::OwnedItem;
-    use crate::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
+    use postcard_schema::key::OwnedItem;
+    use postcard_schema::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
 
     key_hasher_v2!(
         OwnedItem,

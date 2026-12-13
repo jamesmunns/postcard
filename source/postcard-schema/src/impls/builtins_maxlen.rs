@@ -109,7 +109,7 @@ impl<'de: 'a, 'a, const N: usize> Deserialize<'de> for MaxLenStr<'a, N> {
 }
 
 impl<'a, const N: usize> Schema for MaxLenStr<'a, N> {
-    const SCHEMA: &'static DataModelType = &DataModelType::String { max_len: Some(N) };
+    const SCHEMA: &'static DataModelType = &DataModelType::string(Some(N));
 }
 
 //
@@ -219,7 +219,7 @@ impl<'de: 'a, 'a, const N: usize> Deserialize<'de> for MaxLenByteSlice<'a, N> {
 }
 
 impl<'a, const N: usize> Schema for MaxLenByteSlice<'a, N> {
-    const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: Some(N) };
+    const SCHEMA: &'static DataModelType = &DataModelType::byte_array(Some(N));
 }
 
 #[cfg(feature = "std")]
@@ -358,7 +358,7 @@ pub(crate) mod std {
     }
 
     impl<const N: usize> Schema for MaxLenString<N> {
-        const SCHEMA: &'static DataModelType = &DataModelType::String { max_len: Some(N) };
+        const SCHEMA: &'static DataModelType = &DataModelType::string(Some(N));
     }
 
     //
@@ -464,7 +464,7 @@ pub(crate) mod std {
     }
 
     impl<const N: usize> Schema for MaxLenBytes<N> {
-        const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: Some(N) };
+        const SCHEMA: &'static DataModelType = &DataModelType::byte_array(Some(N));
     }
 
     #[cfg(test)]
@@ -495,10 +495,7 @@ pub(crate) mod std {
             let d = postcard::from_bytes::<MaxLenString<4>>(&x);
             assert!(matches!(d, Err(DeserializerError::Custom(_))));
 
-            assert_eq!(
-                <MaxLenString<5>>::SCHEMA,
-                &DataModelType::String { max_len: Some(5) }
-            );
+            assert_eq!(<MaxLenString<5>>::SCHEMA, &DataModelType::string(Some(5)));
             assert_eq!(<MaxLenString<5>>::SCHEMA, <MaxLenStr<'_, 5>>::SCHEMA);
         }
 
@@ -528,7 +525,7 @@ pub(crate) mod std {
 
             assert_eq!(
                 <MaxLenBytes<5>>::SCHEMA,
-                &DataModelType::ByteArray { max_len: Some(5) }
+                &DataModelType::byte_array(Some(5))
             );
             assert_eq!(<MaxLenBytes<5>>::SCHEMA, <MaxLenByteSlice<'_, 5>>::SCHEMA);
         }
@@ -559,10 +556,7 @@ mod test {
         let d = postcard::from_bytes::<MaxLenStr<4>>(&x);
         assert!(matches!(d, Err(DeserializerError::Custom(_))));
 
-        assert_eq!(
-            <MaxLenStr<'_, 5>>::SCHEMA,
-            &DataModelType::String { max_len: Some(5) }
-        );
+        assert_eq!(<MaxLenStr<'_, 5>>::SCHEMA, &DataModelType::string(Some(5)));
     }
 
     #[test]
@@ -589,7 +583,7 @@ mod test {
 
         assert_eq!(
             <MaxLenByteSlice<'_, 5>>::SCHEMA,
-            &DataModelType::ByteArray { max_len: Some(5) }
+            &DataModelType::byte_array(Some(5))
         );
     }
 }

@@ -4,17 +4,10 @@ use crate::{schema::DataModelType, Schema};
 
 #[cfg_attr(docsrs, doc(cfg(feature = "indexmap-v2_0")))]
 impl<K: Schema, V: Schema, S> Schema for indexmap_v2_0::IndexMap<K, V, S> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Map {
-        key: K::SCHEMA,
-        val: V::SCHEMA,
-        max_len: None,
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::map(K::SCHEMA, V::SCHEMA, None);
 }
 
 #[cfg_attr(docsrs, doc(cfg(feature = "indexmap-v2_0")))]
 impl<T: Schema, S> Schema for indexmap_v2_0::IndexSet<T, S> {
-    const SCHEMA: &'static DataModelType = &DataModelType::Seq {
-        element: T::SCHEMA,
-        max_len: None,
-    };
+    const SCHEMA: &'static DataModelType = &DataModelType::seq(T::SCHEMA, None);
 }

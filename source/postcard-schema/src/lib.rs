@@ -42,44 +42,38 @@
 //!
 //! ## Serializing Schemas
 //!
-//! One or more schemas can be sent over the wire as a [schema table](table).
+//! One or more schemas are sent over the wire as a schema table, which the
+//! [postcard-schema-table] crate builds, encodes, and decodes.
 //!
-//! Schema tables de-duplicate common fragments (sub types, strings, etc.), and
-//! implement the `Serialize` and `Schema` traits.
+//! [postcard-schema-table]: https://docs.rs/postcard-schema-table
 //!
-//! The [`schema_table!`] macro can be used to build a schema table at compile
-//! time, and the [`schema_table_bytes!`] macro builds the schema table AND
-//! serializes it to its postcard encoding at compile time.
+//! ## Writing `Schema` implementations by hand
 //!
-//! With the `alloc` or `std` feature enabled, the [`OwnedSchemaTable`] can be
-//! `Deserialize`d from wire data, and turned back into an array of schemas
-//! using the [`OwnedSchemaTable::decode()`] method.
+//! A type the derive can't describe implements [`Schema`] by building its
+//! [`DataModelType`](schema::DataModelType) with the constructors on the
+//! [`schema`] types. Those types are `#[non_exhaustive]`, so they can't be
+//! built with struct literals, and matches on them need `..`.
 //!
 //! ```rust
-//! # #[cfg(all(feature = "derive", feature = "std"))] {
 //! use postcard_schema::{
-//!     schema_table, schema_table_bytes, OwnedSchemaTable, Schema,
+//!     schema::{Data, DataModelType, NamedField},
+//!     Schema,
 //! };
 //!
-//! #[derive(Schema)]
-//! struct Read {
-//!     channel: u8,
+//! /// Serialized as `{ id: u32, readings: [u16] }`, with at most 8 readings.
+//! struct Samples {
+//!     // ...
 //! }
 //!
-//! // Built and serialized at compile time
-//! const BYTES: &[u8] = schema_table_bytes!(Read, Option<Read>).as_slice();
-//!
-//! // Built at compile time, serialized at runtime
-//! let bytes = postcard::to_vec(&schema_table!(Read, Option<Read>)).unwrap();
-//!
-//! // These match
-//! assert_eq!(BYTES, bytes);
-//!
-//! // Received, then checked and expanded, within the default limits
-//! let table: OwnedSchemaTable = postcard::from_bytes(&bytes).unwrap();
-//! let schemas = table.decode().unwrap();
-//! assert_eq!(schemas[0], Read::SCHEMA.into());
-//! # }
+//! impl Schema for Samples {
+//!     const SCHEMA: &'static DataModelType = &DataModelType::structure(
+//!         "Samples",
+//!         Data::Struct(&[
+//!             &NamedField::new("id", u32::SCHEMA),
+//!             &NamedField::new("readings", &DataModelType::seq(u16::SCHEMA, Some(8))),
+//!         ]),
+//!     );
+//! }
 //! ```
 //!
 //! ## Verifying `Schema` implementations
@@ -103,15 +97,11 @@
 //!
 //! # Talking to older peers
 //!
-//! The [`legacy`] module, behind its own features, is only for talking to peers
-//! built with an older version. New code doesn't need it.
+//! The [postcard-schema-legacy] crate computes the version 2 keys and reads the
+//! schemas of peers built with postcard-schema 0.2 or postcard-schema-ng 0.4.
+//! New code doesn't need it.
 //!
-//! | Feature                 | Enables                                                                           |
-//! |---                      |---                                                                                |
-//! | `legacy-key-v2`         | [`legacy::key_v2`], to compute the version 2 keys that older peers use            |
-//! | `legacy-schema-v0_2`    | [`legacy::v0_2`], to read the schemas that postcard-schema 0.2 devices send       |
-//! | `legacy-schema-ng-v0_4` | [`legacy::ng_v0_4`], to read the schemas that postcard-schema-ng 0.4 devices send |
-//!
+//! [postcard-schema-legacy]: https://docs.rs/postcard-schema-legacy
 //! [postcard]: https://docs.rs/postcard
 //! [postcard-schema specification]: https://postcard.rs/schema/0.1/
 //! [`DataModelType`]: schema::DataModelType
@@ -120,26 +110,9 @@
 
 mod impls;
 pub mod key;
-#[cfg(any(
-    feature = "legacy-key-v2",
-    feature = "legacy-schema-v0_2",
-    feature = "legacy-schema-ng-v0_4"
-))]
-#[cfg_attr(
-    docsrs,
-    doc(cfg(any(
-        feature = "legacy-key-v2",
-        feature = "legacy-schema-v0_2",
-        feature = "legacy-schema-ng-v0_4"
-    )))
-)]
-pub mod legacy;
 pub mod schema;
-pub mod table;
 
 pub use key::{Item, Key, Options};
-#[cfg(any(feature = "std", feature = "alloc"))]
-pub use table::OwnedSchemaTable;
 #[cfg(any(feature = "std", feature = "alloc"))]
 pub mod verify;
 
@@ -341,11 +314,11 @@ pub mod __private {
     }
 
     impl SerdeBytes for [u8] {
-        const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: None };
+        const SCHEMA: &'static DataModelType = &DataModelType::byte_array(None);
     }
 
     impl<const N: usize> SerdeBytes for [u8; N] {
-        const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: Some(N) };
+        const SCHEMA: &'static DataModelType = &DataModelType::byte_array(Some(N));
     }
 
     impl<T: SerdeBytes + ?Sized> SerdeBytes for &T {
@@ -372,7 +345,7 @@ pub mod __private {
         };
 
         impl SerdeBytes for Vec<u8> {
-            const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: None };
+            const SCHEMA: &'static DataModelType = &DataModelType::byte_array(None);
         }
 
         impl<T: SerdeBytes + ?Sized> SerdeBytes for Box<T> {

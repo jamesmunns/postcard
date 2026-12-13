@@ -8,7 +8,7 @@
 - `from_bytes_cobs` and `take_from_bytes_cobs` decode in place, then deserialize.
 - `take_frame` decodes a frame in place, and returns its message without deserializing it.
 
-With the `postcard-schema-v0_5` feature, buffers can be sized from a type's schema:
+With the `postcard-schema-v1` feature, buffers can be sized from a type's schema:
 
 ```rust
 static ACC: CobsAccumulator<{ max_frame_len_of::<Msg>() }> = CobsAccumulator::new();

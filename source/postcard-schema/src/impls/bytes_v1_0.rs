@@ -4,5 +4,5 @@ use crate::{schema::DataModelType, Schema};
 
 #[cfg_attr(docsrs, doc(cfg(feature = "bytes-v1_0")))]
 impl Schema for bytes_v1_0::Bytes {
-    const SCHEMA: &'static DataModelType = &DataModelType::ByteArray { max_len: None };
+    const SCHEMA: &'static DataModelType = &DataModelType::byte_array(None);
 }

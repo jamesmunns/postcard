@@ -15,13 +15,7 @@ macro_rules! fixed_schema {
         $(
             #[cfg_attr(docsrs, doc(cfg(feature = "fixed-v1_0")))]
             impl<Frac> Schema for fixed_v1_0::$ty<Frac> {
-                const SCHEMA: &'static DataModelType = &DataModelType::Struct {
-                    name: stringify!($ty),
-                    data: Data::Struct(&[&NamedField {
-                        name: "bits",
-                        ty: &DataModelType::$bits,
-                    }]),
-                };
+                const SCHEMA: &'static DataModelType = &DataModelType::structure(stringify!($ty), Data::Struct(&[&NamedField::new("bits", &DataModelType::$bits)]));
             }
         )*
     };

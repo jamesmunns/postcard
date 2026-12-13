@@ -216,16 +216,16 @@ fn deserialize_inner(
         }
         OwnedDataModelType::Unit
         | OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Unit,
+            ..
         } => {
             // TODO This is PROBABLY wrong, as Some(()) will be coalesced into the same
             // value as None. Fix this when we have our own Value
             Value::Null
         }
         OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Newtype(ty),
+            ..
         } => deserialize(ty, f, budget)?,
         OwnedDataModelType::Seq { element: ty, .. } => {
             let len = try_take_length(f).dec()?;
@@ -243,8 +243,8 @@ fn deserialize_inner(
         }
         OwnedDataModelType::Tuple(tys)
         | OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Tuple(tys),
+            ..
         } => {
             match &tys[..] {
                 [] => {
@@ -278,8 +278,8 @@ fn deserialize_inner(
             Value::Object(map)
         }
         OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Struct(nvs),
+            ..
         } => {
             let mut map = Map::new();
             for nv in nvs.iter() {
@@ -289,8 +289,7 @@ fn deserialize_inner(
             Value::Object(map)
         }
         OwnedDataModelType::Enum {
-            name: _,
-            variants: nvars,
+            variants: nvars, ..
         } => {
             let variant = try_take_discriminant(f).dec()?;
             let variant = usize::try_from(variant).map_err(|_| Error::SchemaMismatch)?;
@@ -319,10 +318,10 @@ fn deserialize_inner(
                 OwnedData::Struct(vec) => {
                     // everything else becomes an object with one field
                     let val = deserialize_inner(
-                        &OwnedDataModelType::Struct {
-                            name: schema.name.clone(),
-                            data: OwnedData::Struct(vec.clone()),
-                        },
+                        &OwnedDataModelType::structure(
+                            schema.name.clone(),
+                            OwnedData::Struct(vec.clone()),
+                        ),
                         f,
                         budget,
                     )?;
@@ -727,19 +726,13 @@ mod test {
         ) -> OwnedDataModelType {
             let mut ty = OwnedDataModelType::U8;
             for _ in 1..depth {
-                let name = "N".into();
+                let name = "N";
                 ty = match variant {
-                    None => OwnedDataModelType::Struct {
+                    None => OwnedDataModelType::structure(name, OwnedData::Newtype(Box::new(ty))),
+                    Some(data) => OwnedDataModelType::enumeration(
                         name,
-                        data: OwnedData::Newtype(Box::new(ty)),
-                    },
-                    Some(data) => OwnedDataModelType::Enum {
-                        name,
-                        variants: Box::new([OwnedVariant {
-                            name: "V".into(),
-                            data: data(ty),
-                        }]),
-                    },
+                        Box::new([OwnedVariant::new("V", data(ty))]),
+                    ),
                 };
             }
             ty
@@ -751,12 +744,7 @@ mod test {
             Some(|ty| OwnedData::Newtype(Box::new(ty))),
             Some(|ty| OwnedData::Tuple(Box::new([ty]))),
             Some(|ty| OwnedData::Tuple(Box::new([OwnedDataModelType::Unit, ty]))),
-            Some(|ty| {
-                OwnedData::Struct(Box::new([OwnedNamedField {
-                    name: "f".into(),
-                    ty,
-                }]))
-            }),
+            Some(|ty| OwnedData::Struct(Box::new([OwnedNamedField::new("f", ty)]))),
         ];
         for variant in variants {
             let at = nested(128, variant);

@@ -112,10 +112,7 @@ impl Generator {
             Data::Struct(data) => {
                 let data = self.generate_data(&data.fields)?;
                 Ok(quote! {
-                    &#postcard_schema::schema::DataModelType::Struct{
-                        name: #name,
-                        data: #data,
-                    }
+                    &#postcard_schema::schema::DataModelType::structure(#name, #data)
                 })
             }
             //
@@ -131,15 +128,15 @@ impl Generator {
                         let rename = SerdeAttrs::parse(&v.attrs, Place::ContainerOrVariant)?.rename;
                         let name = rename.unwrap_or_else(|| v.ident.to_string());
                         let data = self.generate_data(&v.fields)?;
-                        Ok(quote! { #postcard_schema::schema::Variant { name: #name, data: #data } })
+                        Ok(quote! { #postcard_schema::schema::Variant::new(#name, #data) })
                     })
                     .collect::<syn::Result<Vec<_>>>()?;
 
                 Ok(quote! {
-                    &#postcard_schema::schema::DataModelType::Enum {
-                        name: #name,
-                        variants: &[#(&#variants),*],
-                    }
+                    &#postcard_schema::schema::DataModelType::enumeration(
+                        #name,
+                        &[#(&#variants),*],
+                    )
                 })
             }
             // serde can't derive for unions
@@ -246,7 +243,7 @@ impl Generator {
             // named field: wrap in `NamedField`
             Some(name) => {
                 let name = attrs.rename.unwrap_or_else(|| name.to_string());
-                quote_spanned!(field.span()=> &#postcard_schema::schema::NamedField { name: #name, ty: #schema })
+                quote_spanned!(field.span()=> &#postcard_schema::schema::NamedField::new(#name, #schema))
             }
         })
     }

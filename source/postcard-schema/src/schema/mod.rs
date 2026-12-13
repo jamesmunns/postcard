@@ -18,7 +18,8 @@
 //! Each converts `From` its borrowed counterpart.
 //!
 //! Neither form implements serde's `Serialize` or `Deserialize`: a schema is
-//! sent as a [schema table](crate::table) instead.
+//! sent as a schema table instead, with the
+//! [postcard-schema-table](https://docs.rs/postcard-schema-table) crate.
 
 #[cfg(any(feature = "std", feature = "alloc"))]
 mod fmt;
@@ -70,12 +71,14 @@ pub enum DataModelType {
     Char,
 
     /// The `String` Serde Data Model Type
+    #[non_exhaustive]
     String {
         /// Maximum length (in bytes) of the string
         max_len: Option<usize>,
     },
 
     /// The `&[u8]` Serde Data Model Type
+    #[non_exhaustive]
     ByteArray {
         /// Maximum length of byte array
         max_len: Option<usize>,
@@ -88,6 +91,7 @@ pub enum DataModelType {
     Unit,
 
     /// The "Sequence" Serde Data Model Type
+    #[non_exhaustive]
     Seq {
         /// Element type of the sequence
         element: &'static Self,
@@ -99,6 +103,7 @@ pub enum DataModelType {
     Tuple(&'static [&'static Self]),
 
     /// The "Map" Serde Data Model Type
+    #[non_exhaustive]
     Map {
         /// The map "Key" type
         key: &'static Self,
@@ -109,6 +114,7 @@ pub enum DataModelType {
     },
 
     /// One of the struct Serde Data Model types
+    #[non_exhaustive]
     Struct {
         /// The name of this struct
         name: &'static str,
@@ -117,12 +123,51 @@ pub enum DataModelType {
     },
 
     /// The "Enum" Serde Data Model Type (which contains any of the "Variant" types)
+    #[non_exhaustive]
     Enum {
         /// The name of this enum
         name: &'static str,
         /// The variants contained in this enum
         variants: &'static [&'static Variant],
     },
+}
+
+/// Constructors for the kinds that hold data
+///
+/// These kinds are `#[non_exhaustive]`, so that new information can be added to
+/// them without a breaking change. Outside this crate they're built with these
+/// functions, which all work in const context, and matched with `..`.
+impl DataModelType {
+    /// A [`String`](Self::String), with an optional maximum length in bytes
+    pub const fn string(max_len: Option<usize>) -> Self {
+        Self::String { max_len }
+    }
+
+    /// A [`ByteArray`](Self::ByteArray), with an optional maximum length
+    pub const fn byte_array(max_len: Option<usize>) -> Self {
+        Self::ByteArray { max_len }
+    }
+
+    /// A [`Seq`](Self::Seq) of `element`, with an optional maximum length
+    pub const fn seq(element: &'static Self, max_len: Option<usize>) -> Self {
+        Self::Seq { element, max_len }
+    }
+
+    /// A [`Map`](Self::Map) from `key` to `val`, with an optional maximum
+    /// number of entries
+    pub const fn map(key: &'static Self, val: &'static Self, max_len: Option<usize>) -> Self {
+        Self::Map { key, val, max_len }
+    }
+
+    /// A [`Struct`](Self::Struct) named `name`, holding `data`
+    pub const fn structure(name: &'static str, data: Data) -> Self {
+        Self::Struct { name, data }
+    }
+
+    /// An [`Enum`](Self::Enum) named `name`, with `variants`
+    pub const fn enumeration(name: &'static str, variants: &'static [&'static Variant]) -> Self {
+        Self::Enum { name, variants }
+    }
 }
 
 const fn arr_max_size(data_model_types: &[&DataModelType]) -> Option<usize> {
@@ -301,6 +346,7 @@ impl Data {
 /// For example, in `struct Ex { a: u32 }` the field `a` would be reflected as
 /// `NamedField { name: "a", ty: DataModelType::U32 }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct NamedField {
     /// The name of this field
     pub name: &'static str,
@@ -308,13 +354,28 @@ pub struct NamedField {
     pub ty: &'static DataModelType,
 }
 
+impl NamedField {
+    /// A field named `name`, of type `ty`
+    pub const fn new(name: &'static str, ty: &'static DataModelType) -> Self {
+        Self { name, ty }
+    }
+}
+
 /// An enum variant e.g. `T::Bar(...)`
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Variant {
     /// The name of this variant
     pub name: &'static str,
     /// The data contained in this variant
     pub data: Data,
+}
+
+impl Variant {
+    /// A variant named `name`, holding `data`
+    pub const fn new(name: &'static str, data: Data) -> Self {
+        Self { name, data }
+    }
 }
 
 #[cfg(any(feature = "std", feature = "alloc"))]

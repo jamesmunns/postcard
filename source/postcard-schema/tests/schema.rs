@@ -54,96 +54,46 @@ mod bound {
 
 #[test]
 fn derive_enum() {
-    assert_eq!(
-        &DataModelType::Enum {
-            name: "Inner'",
-            variants: &[
-                &Variant {
-                    name: "⍺",
-                    data: Data::Unit
-                },
-                &Variant {
-                    name: "Beta",
-                    data: Data::Unit
-                },
-                &Variant {
-                    name: "Gamma",
-                    data: Data::Unit
-                },
-                &Variant {
-                    name: "Delta",
-                    data: Data::Tuple(&[i32::SCHEMA, i16::SCHEMA,])
-                },
-                &Variant {
-                    name: "Epsilon",
-                    data: Data::Struct(&[
-                        &NamedField {
-                            name: "zeta",
-                            ty: f32::SCHEMA,
-                        },
-                        &NamedField {
-                            name: "eta",
-                            ty: bool::SCHEMA,
-                        }
-                    ]),
-                }
-            ],
-        },
-        Inner::SCHEMA
+    const EXPECTED: &DataModelType = &DataModelType::enumeration(
+        "Inner'",
+        &[
+            &Variant::new("⍺", Data::Unit),
+            &Variant::new("Beta", Data::Unit),
+            &Variant::new("Gamma", Data::Unit),
+            &Variant::new("Delta", Data::Tuple(&[i32::SCHEMA, i16::SCHEMA])),
+            &Variant::new(
+                "Epsilon",
+                Data::Struct(&[
+                    &NamedField::new("zeta", f32::SCHEMA),
+                    &NamedField::new("eta", bool::SCHEMA),
+                ]),
+            ),
+        ],
     );
+    assert_eq!(EXPECTED, Inner::SCHEMA);
 }
 
 #[test]
 fn derive_struct() {
-    assert_eq!(
-        Outer::SCHEMA,
-        &DataModelType::Struct {
-            name: "Outer'",
-            data: Data::Struct(&[
-                &NamedField {
-                    name: "a",
-                    ty: u32::SCHEMA
-                },
-                &NamedField {
-                    name: "b'",
-                    ty: u64::SCHEMA
-                },
-                &NamedField {
-                    name: "c",
-                    ty: u8::SCHEMA
-                },
-                &NamedField {
-                    name: "d",
-                    ty: Inner::SCHEMA
-                },
-                &NamedField {
-                    name: "e",
-                    ty: &DataModelType::Tuple(&[u8::SCHEMA; 10]),
-                },
-                &NamedField {
-                    name: "f",
-                    ty: &DataModelType::Seq {
-                        element: u8::SCHEMA,
-                        max_len: None
-                    },
-                },
-            ]),
-        }
+    const EXPECTED: &DataModelType = &DataModelType::structure(
+        "Outer'",
+        Data::Struct(&[
+            &NamedField::new("a", u32::SCHEMA),
+            &NamedField::new("b'", u64::SCHEMA),
+            &NamedField::new("c", u8::SCHEMA),
+            &NamedField::new("d", Inner::SCHEMA),
+            &NamedField::new("e", &DataModelType::Tuple(&[u8::SCHEMA; 10])),
+            &NamedField::new("f", &DataModelType::seq(u8::SCHEMA, None)),
+        ]),
     );
+    assert_eq!(Outer::SCHEMA, EXPECTED);
 }
 
 #[test]
 fn derive_bound() {
-    assert_eq!(
-        &DataModelType::Struct {
-            name: "Bound",
-            data: Data::Struct(&[&NamedField {
-                name: "x",
-                ty: u8::SCHEMA
-            }]),
-        },
-        Bound::<bound::Id>::SCHEMA,
-    );
+    const EXPECTED: &DataModelType =
+        &DataModelType::structure("Bound", Data::Struct(&[&NamedField::new("x", u8::SCHEMA)]));
+    assert_eq!(EXPECTED, Bound::<bound::Id>::SCHEMA);
 }
 
 #[allow(unused)]
@@ -190,38 +140,22 @@ enum TestEnum2 {
 
 #[test]
 fn newtype_vs_tuple() {
-    assert_eq!(
-        TestStruct3::SCHEMA,
-        &DataModelType::Struct {
-            name: "TestStruct3",
-            data: Data::Newtype(u64::SCHEMA)
-        }
-    );
+    const STRUCT3: &DataModelType =
+        &DataModelType::structure("TestStruct3", Data::Newtype(u64::SCHEMA));
+    assert_eq!(TestStruct3::SCHEMA, STRUCT3);
 
-    assert_eq!(
-        TestStruct4::SCHEMA,
-        &DataModelType::Struct {
-            name: "TestStruct4",
-            data: Data::Tuple(&[u64::SCHEMA, bool::SCHEMA]),
-        }
-    );
+    const STRUCT4: &DataModelType =
+        &DataModelType::structure("TestStruct4", Data::Tuple(&[u64::SCHEMA, bool::SCHEMA]));
+    assert_eq!(TestStruct4::SCHEMA, STRUCT4);
 
-    assert_eq!(
-        TestEnum2::SCHEMA,
-        &DataModelType::Enum {
-            name: "TestEnum2",
-            variants: &[
-                &Variant {
-                    name: "Nt",
-                    data: Data::Newtype(u64::SCHEMA)
-                },
-                &Variant {
-                    name: "Tup",
-                    data: Data::Tuple(&[u64::SCHEMA, bool::SCHEMA])
-                },
-            ],
-        }
+    const ENUM2: &DataModelType = &DataModelType::enumeration(
+        "TestEnum2",
+        &[
+            &Variant::new("Nt", Data::Newtype(u64::SCHEMA)),
+            &Variant::new("Tup", Data::Tuple(&[u64::SCHEMA, bool::SCHEMA])),
+        ],
     );
+    assert_eq!(TestEnum2::SCHEMA, ENUM2);
 }
 
 // Formatting
@@ -381,8 +315,8 @@ fn all_used_types_leaf_kinds() {
         T::U8,
         T::Unit,
         T::Char,
-        T::String { max_len: None },
-        T::ByteArray { max_len: Some(4) },
+        T::string(None),
+        T::byte_array(Some(4)),
     ];
     for leaf in leaves {
         let ty = T::Option(Box::new(leaf.clone()));
@@ -403,69 +337,35 @@ fn usize_isize() {
 
 #[test]
 fn max_size_overflow() {
-    use DataModelType::{ByteArray, Map, Option as Opt, Seq, String as Str, Tuple, U32, U8};
+    use DataModelType::{U32, U8};
+    type D = DataModelType;
 
     const HUGE: Option<usize> = Some(usize::MAX);
     // `usize::MAX` including the length: the largest size that fits.
-    const FITS: &DataModelType = &Str {
-        max_len: Some(usize::MAX - (usize::BITS as usize).div_ceil(7)),
-    };
+    const FITS: &DataModelType = &D::string(Some(usize::MAX - (usize::BITS as usize).div_ceil(7)));
     const FITS_DATA: Data = Data::Newtype(FITS);
 
     const OVERFLOWS: &[DataModelType] = &[
-        Str { max_len: HUGE },
-        ByteArray { max_len: HUGE },
-        Opt(FITS),
+        D::string(HUGE),
+        D::byte_array(HUGE),
+        D::Option(FITS),
         // The elements overflow.
-        Seq {
-            element: &U32,
-            max_len: HUGE,
-        },
+        D::seq(&U32, HUGE),
         // The elements fit, but not with the length.
-        Seq {
-            element: &U8,
-            max_len: HUGE,
-        },
-        Tuple(&[FITS, &U8]),
+        D::seq(&U8, HUGE),
+        D::Tuple(&[FITS, &U8]),
         // A key and value overflow.
-        Map {
-            key: FITS,
-            val: &U8,
-            max_len: Some(1),
-        },
+        D::map(FITS, &U8, Some(1)),
         // The entries overflow.
-        Map {
-            key: &U8,
-            val: &U8,
-            max_len: HUGE,
-        },
+        D::map(&U8, &U8, HUGE),
         // The entries fit, but not with the length.
-        Map {
-            key: &U8,
-            val: &DataModelType::Unit,
-            max_len: HUGE,
-        },
-        DataModelType::Struct {
-            name: "S",
-            data: Data::Struct(&[
-                &NamedField {
-                    name: "a",
-                    ty: FITS,
-                },
-                &NamedField { name: "b", ty: &U8 },
-            ]),
-        },
-        DataModelType::Struct {
-            name: "S",
-            data: Data::Tuple(&[FITS, &U8]),
-        },
-        DataModelType::Enum {
-            name: "E",
-            variants: &[&Variant {
-                name: "A",
-                data: FITS_DATA,
-            }],
-        },
+        D::map(&U8, &DataModelType::Unit, HUGE),
+        DataModelType::structure(
+            "S",
+            Data::Struct(&[&NamedField::new("a", FITS), &NamedField::new("b", &U8)]),
+        ),
+        DataModelType::structure("S", Data::Tuple(&[FITS, &U8])),
+        DataModelType::enumeration("E", &[&Variant::new("A", FITS_DATA)]),
     ];
 
     assert_eq!(FITS.max_size(), HUGE);
@@ -477,10 +377,7 @@ fn max_size_overflow() {
     }
 
     // Zero-size elements don't overflow.
-    let units = Seq {
-        element: &DataModelType::Unit,
-        max_len: HUGE,
-    };
+    let units = D::seq(&DataModelType::Unit, HUGE);
     assert_eq!(units.max_size(), Some((usize::BITS as usize).div_ceil(7)));
 }
 

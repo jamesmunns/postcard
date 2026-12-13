@@ -28,7 +28,7 @@ features = ["alloc"]
 path = "../postcard-core"
 
 [dependencies.postcard-schema]
-version = "0.5.0-rc.3"
+version = "1.0.0-rc.3"
 features = ["std", "derive"]
 path = "../postcard-schema"
 

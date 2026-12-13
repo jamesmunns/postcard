@@ -37,10 +37,10 @@ pub use hash::{Item, Options};
 pub struct Key([u8; 8]);
 
 impl Schema for Key {
-    const SCHEMA: &'static crate::schema::DataModelType = &DataModelType::Struct {
-        name: "Key",
-        data: crate::schema::Data::Newtype(<[u8; 8] as Schema>::SCHEMA),
-    };
+    const SCHEMA: &'static crate::schema::DataModelType = &DataModelType::structure(
+        "Key",
+        crate::schema::Data::Newtype(<[u8; 8] as Schema>::SCHEMA),
+    );
 }
 
 /// Formats the bytes as lowercase hex, in order, as in `Key(94a18b70c2aa4b3f)`.
@@ -116,9 +116,9 @@ mod test {
 
     #[test]
     fn matches_old_postcard_rpc_defn() {
-        let old = &DataModelType::Struct {
-            name: "Key",
-            data: crate::schema::Data::Newtype(&DataModelType::Tuple(&[
+        let old = &DataModelType::structure(
+            "Key",
+            crate::schema::Data::Newtype(&DataModelType::Tuple(&[
                 &DataModelType::U8,
                 &DataModelType::U8,
                 &DataModelType::U8,
@@ -128,7 +128,7 @@ mod test {
                 &DataModelType::U8,
                 &DataModelType::U8,
             ])),
-        };
+        );
 
         let new = <Key as Schema>::SCHEMA;
 

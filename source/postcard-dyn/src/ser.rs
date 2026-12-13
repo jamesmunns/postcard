@@ -205,12 +205,12 @@ fn ser_named_type(
         }
         OwnedDataModelType::Unit => {}
         OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Unit,
+            ..
         } => {}
         OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Newtype(ty),
+            ..
         } => {
             ser_named_type(ty, value, out, depth)?;
         }
@@ -225,8 +225,8 @@ fn ser_named_type(
         }
         OwnedDataModelType::Tuple(tys)
         | OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Tuple(tys),
+            ..
         } => {
             // Tuples with arity of 1 are not arrays, but instead just a single object
             if tys.len() == 1 {
@@ -262,8 +262,8 @@ fn ser_named_type(
             }
         }
         OwnedDataModelType::Struct {
-            name: _,
             data: OwnedData::Struct(nvs),
+            ..
         } => {
             let val = value.as_object().right()?;
 
@@ -277,8 +277,7 @@ fn ser_named_type(
             }
         }
         OwnedDataModelType::Enum {
-            name: _,
-            variants: nvars,
+            variants: nvars, ..
         } => {
             // This is a bit serde_json::Value specific, if we make our own value
             // type we might be able to handle this "better"
