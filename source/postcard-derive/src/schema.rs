@@ -38,6 +38,7 @@ pub fn do_derive_schema(input: DeriveInput) -> syn::Result<TokenStream> {
     };
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
+    // container-level rename
     let rename = SerdeAttrs::parse(&input.attrs, Place::ContainerOrVariant)?.rename;
     let ty = generator.generate_type(
         &input.data,
@@ -46,6 +47,7 @@ pub fn do_derive_schema(input: DeriveInput) -> syn::Result<TokenStream> {
     )?;
 
     let postcard_schema = &generator.postcard_schema;
+    // the schema impl itself
     let expanded = quote! {
         impl #impl_generics #postcard_schema::Schema for #name #ty_generics #where_clause {
             const SCHEMA: &'static #postcard_schema::schema::DataModelType = #ty;
@@ -103,8 +105,11 @@ impl Generator {
     ) -> Result<TokenStream, syn::Error> {
         let postcard_schema = &self.postcard_schema;
         match data {
+            //
+            // structs
+            //
             Data::Struct(data) => {
-                let data = self.generate_struct(&data.fields)?;
+                let data = self.generate_data(&data.fields)?;
                 Ok(quote! {
                     &#postcard_schema::schema::DataModelType::Struct{
                         name: #name,
@@ -112,15 +117,19 @@ impl Generator {
                     }
                 })
             }
+            //
+            // enums
+            //
             Data::Enum(data) => {
                 let variants = data
                     .variants
                     .iter()
                     .map(|v| {
+                        // no #[postcard] on variants
                         reject_postcard_attrs(&v.attrs)?;
                         let rename = SerdeAttrs::parse(&v.attrs, Place::ContainerOrVariant)?.rename;
                         let name = rename.unwrap_or_else(|| v.ident.to_string());
-                        let data = self.generate_variants(&v.fields)?;
+                        let data = self.generate_data(&v.fields)?;
                         Ok(quote! { #postcard_schema::schema::Variant { name: #name, data: #data } })
                     })
                     .collect::<syn::Result<Vec<_>>>()?;
@@ -132,6 +141,7 @@ impl Generator {
                     }
                 })
             }
+            // serde can't derive for unions
             Data::Union(_) => Err(syn::Error::new(
                 span,
                 "#[derive(Schema)] does not support unions",
@@ -139,9 +149,11 @@ impl Generator {
         }
     }
 
-    fn generate_struct(&self, fields: &Fields) -> syn::Result<TokenStream> {
+    /// The `Data` of a struct or of an enum variant
+    fn generate_data(&self, fields: &Fields) -> syn::Result<TokenStream> {
         let postcard_schema = &self.postcard_schema;
         match fields {
+            // named enum/struct, e.g. `S { a: A }`
             syn::Fields::Named(fields) => {
                 let fields = fields
                     .named
@@ -153,12 +165,14 @@ impl Generator {
                 ]) })
             }
             syn::Fields::Unnamed(fields) => {
+                // newtype enum/struct, e.g. `S(A)`
                 if fields.unnamed.len() == 1 {
                     let f = &fields.unnamed[0];
                     let inner = self.generate_field(f)?;
 
                     Ok(quote! { #postcard_schema::schema::Data::Newtype(#inner) })
                 } else {
+                    // tuple enum/struct, e.g. `S(A, B)`
                     let fields = fields
                         .unnamed
                         .iter()
@@ -169,40 +183,7 @@ impl Generator {
                     ]) })
                 }
             }
-            syn::Fields::Unit => Ok(quote! { #postcard_schema::schema::Data::Unit }),
-        }
-    }
-
-    fn generate_variants(&self, fields: &Fields) -> syn::Result<TokenStream> {
-        let postcard_schema = &self.postcard_schema;
-        match fields {
-            syn::Fields::Named(fields) => {
-                let fields = fields
-                    .named
-                    .iter()
-                    .map(|f| self.generate_field(f))
-                    .collect::<syn::Result<Vec<_>>>()?;
-                Ok(quote! { #postcard_schema::schema::Data::Struct(&[
-                    #( #fields ),*
-                ]) })
-            }
-            syn::Fields::Unnamed(fields) => {
-                if fields.unnamed.len() == 1 {
-                    let f = &fields.unnamed[0];
-                    let inner = self.generate_field(f)?;
-
-                    Ok(quote! { #postcard_schema::schema::Data::Newtype(#inner) })
-                } else {
-                    let fields = fields
-                        .unnamed
-                        .iter()
-                        .map(|f| self.generate_field(f))
-                        .collect::<syn::Result<Vec<_>>>()?;
-                    Ok(quote! { #postcard_schema::schema::Data::Tuple(&[
-                        #( #fields ),*
-                    ]) })
-                }
-            }
+            // unit enum/struct, e.g. `S`
             syn::Fields::Unit => Ok(quote! { #postcard_schema::schema::Data::Unit }),
         }
     }
@@ -245,18 +226,23 @@ impl Generator {
             (Some(syn::Type::Infer(_)), _) => {
                 quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
             }
+            // the given schema
             (Some(schema_ty), _) => {
                 quote_spanned!(field.span()=> <#schema_ty as #postcard_schema::Schema>::SCHEMA)
             }
+            // `serde_bytes`: a byte array
             (None, false) if attrs.serde_bytes => {
                 quote_spanned!(field.span()=> <#ty as #postcard_schema::__private::SerdeBytes>::SCHEMA)
             }
+            // plain field: its own type
             (None, false) => {
                 quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
             }
         };
         Ok(match &field.ident {
+            // unnamed field: bare schema
             None => schema,
+            // named field: wrap in `NamedField`
             Some(name) => {
                 let name = attrs.rename.unwrap_or_else(|| name.to_string());
                 quote_spanned!(field.span()=> &#postcard_schema::schema::NamedField { name: #name, ty: #schema })
@@ -352,12 +338,14 @@ impl SerdeAttrs {
                     }
                     return Ok(());
                 }
+                // no effect on the wire
                 if IGNORED_SERDE_ATTRS
                     .iter()
                     .any(|name| meta.path.is_ident(name))
                 {
                     return skip_meta(&meta);
                 }
+                // anything else is an error
                 let name = meta.path.to_token_stream();
                 let args = if meta.input.peek(syn::token::Paren) {
                     "(...)"
