@@ -46,7 +46,7 @@ use crate::{CobsAccumulator, max_frame_len};
 ///
 /// static ACC: CobsAccumulator<{ max_frame_len_of::<&str>() }> = CobsAccumulator::new();
 /// ```
-#[cfg_attr(docsrs, doc(cfg(feature = "postcard-schema-v0_5")))]
+#[cfg_attr(docsrs, doc(cfg(feature = "postcard-schema-v1")))]
 pub const fn max_frame_len_of<T: Schema + ?Sized>() -> usize {
     match T::SCHEMA.max_size() {
         Some(len) => max_frame_len(len),
@@ -70,7 +70,7 @@ impl<const N: usize> CobsAccumulator<N> {
     /// // A `u32` can need 5 bytes, and 2 for COBS
     /// let acc: CobsAccumulator<6> = CobsAccumulator::new_for::<u32>();
     /// ```
-    #[cfg_attr(docsrs, doc(cfg(feature = "postcard-schema-v0_5")))]
+    #[cfg_attr(docsrs, doc(cfg(feature = "postcard-schema-v1")))]
     pub const fn new_for<T: Schema + ?Sized>() -> Self {
         const {
             assert!(

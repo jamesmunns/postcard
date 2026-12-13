@@ -24,7 +24,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies.postcard-schema]
-version = "0.5.0-rc.3"
+version = "1.0.0-rc.3"
 path = "../postcard-schema"
 
 [dependencies.serde]
@@ -39,7 +39,7 @@ std = ["alloc", "postcard-schema/std", "serde/std"]
 
 [dev-dependencies.postcard-schema]
 path = "../postcard-schema"
-version = "0.5.0-rc.3"
+version = "1.0.0-rc.3"
 features = ["derive", "std"]
 
 [dev-dependencies.postcard]
