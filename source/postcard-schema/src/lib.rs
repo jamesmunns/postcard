@@ -191,9 +191,12 @@ pub mod max_len {
 ///
 /// Any other `#[serde(...)]` attribute is a compile error, as the derived
 /// schema wouldn't match what serde writes. That includes `rename_all`,
-/// `transparent`, `flatten`, `skip`, `untagged`, `serialize_with`,
-/// `deserialize_with` and `with` (apart from `with = "serde_bytes"`). Implement
-/// [`Schema`] by hand for these types.
+/// `transparent`, `flatten`, `skip` and `untagged`. Implement [`Schema`] by
+/// hand for these types.
+///
+/// A field with `with` (other than `serde_bytes`), `serialize_with` or
+/// `deserialize_with` needs its schema given with
+/// [`#[postcard(schema = ...)]`](#postcardschema--).
 ///
 /// ```compile_fail
 /// use postcard_schema::Schema;
@@ -213,6 +216,55 @@ pub mod max_len {
 ///     x: i32,
 ///     #[serde(skip)]
 ///     y: i32,
+/// }
+/// ```
+///
+/// ## `#[postcard(schema = ...)]`
+///
+/// The derive can't tell what a `#[serde(with = "...")]`, `serialize_with` or
+/// `deserialize_with` serializes a field as, so the field needs a
+/// `#[postcard(schema = Type)]` annotation, which gives it `Type`'s schema.
+///
+/// Use `#[postcard(schema = _)]` when it serializes the same as the field's own
+/// type would. `schema` is only allowed on a field using a `with*` attr, and
+/// the field's other `#[serde(...)]` attributes are checked for disallowed
+/// attrs as usual.
+///
+/// The derive trusts the given schema, so it is recommended to test it with
+/// [`verify`](verify::verify) to ensure your `schema = ...` assertion is
+/// correct.
+///
+/// Using an incorrect schema will not lead to undefined behavior/unsafety, but
+/// may lead to incorrectly processed data (e.g. treating an `f32` as a
+/// `[u8; 4]`), or serialization/deserialization failing in unexpected ways.
+///
+/// ```
+/// # #[cfg(feature = "std")] {
+/// use postcard_schema::Schema;
+/// # mod as_string {
+/// #     pub fn serialize<S: serde::Serializer>(v: &u64, s: S) -> Result<S::Ok, S::Error> {
+/// #         s.collect_str(v)
+/// #     }
+/// # }
+///
+/// #[derive(Schema)]
+/// struct Reading {
+///     // `as_string` serializes the number as a string
+///     #[serde(with = "as_string")]
+///     #[postcard(schema = String)]
+///     id: u64,
+/// }
+/// # }
+/// ```
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Reading {
+///     // Without a `with`, the field's own schema is already right
+///     #[postcard(schema = String)]
+///     id: u64,
 /// }
 /// ```
 ///

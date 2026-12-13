@@ -210,18 +210,50 @@ impl Generator {
     fn generate_field(&self, field: &syn::Field) -> syn::Result<TokenStream> {
         let postcard_schema = &self.postcard_schema;
         let ty = &field.ty;
-        reject_postcard_attrs(&field.attrs)?;
+        let schema_attr = parse_schema_attr(&field.attrs)?;
         let attrs = SerdeAttrs::parse(&field.attrs, Place::Field)?;
-        if let Some(with_span) = attrs.custom_with {
-            return Err(syn::Error::new(
-                with_span,
-                "#[derive(Schema)] can't tell what this serializes as; implement `Schema` by hand",
-            ));
-        }
-        let schema = if attrs.serde_bytes {
-            quote_spanned!(field.span()=> <#ty as #postcard_schema::__private::SerdeBytes>::SCHEMA)
-        } else {
-            quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
+        let schema = match (schema_attr, attrs.custom_with) {
+            // The derive can't see what a `with` function writes, so the type
+            // for the field's schema has to be given.
+            (None, true) => {
+                // Point at the field, not the `with` value: `#[serde_as]` from
+                // serde_with writes the `with` itself, and its span is the
+                // struct's `#[serde_as]` line, which doesn't say which field is
+                // wrong.
+                let field_span = match &field.ident {
+                    Some(name) => name.span(),
+                    None => field.ty.span(),
+                };
+                return Err(syn::Error::new(
+                    field_span,
+                    "#[derive(Schema)] can't tell what this field serializes as, give the \
+                     field's schema with #[postcard(schema = Type)], or use \
+                     #[postcard(schema = _)] if it serializes the same as the field's type",
+                ));
+            }
+            // Without a `with` function, the field type's schema is already
+            // right, so a given schema could only be wrong. `serde_bytes`
+            // counts as a `with` function here.
+            (Some(schema_ty), false) if !attrs.serde_bytes => {
+                return Err(syn::Error::new(
+                    schema_ty.span(),
+                    "#[postcard(schema = ...)] is only for fields with #[serde(with = ...)], \
+                     #[serde(serialize_with = ...)] or #[serde(deserialize_with = ...)]",
+                ));
+            }
+            // `#[postcard(schema = _)]` means the field type's own schema.
+            (Some(syn::Type::Infer(_)), _) => {
+                quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
+            }
+            (Some(schema_ty), _) => {
+                quote_spanned!(field.span()=> <#schema_ty as #postcard_schema::Schema>::SCHEMA)
+            }
+            (None, false) if attrs.serde_bytes => {
+                quote_spanned!(field.span()=> <#ty as #postcard_schema::__private::SerdeBytes>::SCHEMA)
+            }
+            (None, false) => {
+                quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
+            }
         };
         Ok(match &field.ident {
             None => schema,
@@ -246,7 +278,7 @@ impl Generator {
     }
 }
 
-/// robo: Reject every `#[postcard(...)]` attribute. Variants and fields don't take any.
+/// Reject any `#[postcard(...)]` attribute. Variants don't take any.
 fn reject_postcard_attrs(attrs: &[syn::Attribute]) -> syn::Result<()> {
     for attr in attrs.iter().filter(|a| a.path().is_ident("postcard")) {
         attr.parse_nested_meta(|meta| Err(meta.error("unsupported #[postcard] attribute")))?;
@@ -261,15 +293,36 @@ enum Place {
     Field,
 }
 
+/// Parse a field's `#[postcard(...)]` attributes, of which `schema = Type` is
+/// currently the only one, and return its type.
+fn parse_schema_attr(attrs: &[syn::Attribute]) -> syn::Result<Option<syn::Type>> {
+    let mut schema = None;
+    for attr in attrs.iter().filter(|a| a.path().is_ident("postcard")) {
+        attr.parse_nested_meta(|meta| {
+            // #[postcard(schema = Type)]
+            if meta.path.is_ident("schema") {
+                let ty = meta.value()?.parse::<syn::Type>()?;
+                if schema.is_some() {
+                    return Err(meta.error("duplicate #[postcard(schema = ...)]"));
+                }
+                schema = Some(ty);
+                return Ok(());
+            }
+            Err(meta.error("unsupported #[postcard] attribute"))
+        })?;
+    }
+    Ok(schema)
+}
+
 /// The parts of `#[serde(...)]` attributes that change a derived schema
 #[derive(Default)]
 struct SerdeAttrs {
     rename: Option<String>,
     /// The field has `#[serde(with = "serde_bytes")]`
     serde_bytes: bool,
-    /// robo: The span of the field's `with`, `serialize_with` or
-    /// `deserialize_with` value, unless it's `with = "serde_bytes"`
-    custom_with: Option<Span>,
+    /// The field has a `with`, `serialize_with` or `deserialize_with` other
+    /// than `with = "serde_bytes"`
+    custom_with: bool,
 }
 
 impl SerdeAttrs {
@@ -293,8 +346,9 @@ impl SerdeAttrs {
                     if is_with && path.value() == "serde_bytes" {
                         out.serde_bytes = true;
                     } else {
-                        // robo: `generate_field` rejects this.
-                        out.custom_with.get_or_insert(path.span());
+                        // `generate_field` checks this against
+                        // `#[postcard(schema)]`.
+                        out.custom_with = true;
                     }
                     return Ok(());
                 }
