@@ -34,10 +34,9 @@
 //! sent over the wire.
 //!
 //! ```
-//! # #[cfg(all(feature = "derive", feature = "std"))] {
-//! use postcard_schema::{
-//!     schema_table, schema_table_bytes, OwnedSchemaTable, Schema,
-//! };
+//! # #[cfg(feature = "std")] {
+//! use postcard_schema::Schema;
+//! use postcard_schema_table::{schema_table, schema_table_bytes, OwnedSchemaTable};
 //!
 //! #[derive(Schema)]
 //! struct Read {
@@ -113,7 +112,7 @@
 //! type positions:
 //!
 //! ```
-//! use postcard_schema::{impl_schema_table, schema_table, schema_table_type};
+//! use postcard_schema_table::{impl_schema_table, schema_table, schema_table_type};
 //!
 //! // helper type that gets associated const info `impl`'d onto it by the
 //! // `impl_schema_table!` macro
@@ -130,11 +129,24 @@
 //! [`schema_table_type!`]: crate::schema_table_type
 //! [`schema_table_bytes!`]: crate::schema_table_bytes
 
-use crate::schema::{Data, DataModelType, NamedField, Variant};
+#![cfg_attr(not(any(test, feature = "std")), no_std)]
+#![warn(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+#[cfg(feature = "alloc")]
+extern crate alloc;
+
+/// Not public API: the postcard-schema items that this crate's macros use
+#[doc(hidden)]
+pub mod __private {
+    pub use postcard_schema::{schema, Schema};
+}
+
 use intern::{Interner, EMPTY_EDGE, EMPTY_STATE};
 use node::{NameRef, Span, TableData, TableField, TableNode, TableVariant};
 #[cfg(any(feature = "std", feature = "alloc"))]
 use node::{OwnedTableData, OwnedTableNode, OwnedTableVariant};
+use postcard_schema::schema::{Data, DataModelType, NamedField, Variant};
 use serde::{
     ser::{SerializeStruct, SerializeStructVariant},
     Serialize, Serializer,
@@ -1047,7 +1059,7 @@ impl Serialize for VariantSer<'_, '_> {
 /// the table is built in inner `const` items.
 ///
 /// ```
-/// use postcard_schema::{schema_table, table::node::TableNode};
+/// use postcard_schema_table::{node::TableNode, schema_table};
 ///
 /// let table = schema_table!(u8, Option<u8>);
 /// assert_eq!(table.nodes, [TableNode::U8, TableNode::Option(0)]);
@@ -1059,7 +1071,8 @@ impl Serialize for VariantSer<'_, '_> {
 /// parameters of an enclosing item.
 ///
 /// ```
-/// use postcard_schema::{schema::DataModelType, schema_table, Schema};
+/// use postcard_schema::{schema::DataModelType, Schema};
+/// use postcard_schema_table::schema_table;
 ///
 /// const A: &DataModelType = <u8 as Schema>::SCHEMA;
 /// const S: &[&DataModelType] = &[A, <Option<u8> as Schema>::SCHEMA];
@@ -1072,7 +1085,7 @@ impl Serialize for VariantSer<'_, '_> {
 /// lifts the limit:
 ///
 /// ```
-/// use postcard_schema::schema_table;
+/// use postcard_schema_table::schema_table;
 ///
 /// #[allow(long_running_const_eval)]
 /// let table = schema_table!(u8, Option<u8>);
@@ -1098,8 +1111,8 @@ impl Serialize for VariantSer<'_, '_> {
 /// A large table is best kept in a `const` or `static`, as a `let` copies it
 /// onto the stack.
 ///
-/// [`SchemaTable`]: crate::table::SchemaTable
-/// [`TableLimits`]: crate::table::TableLimits
+/// [`SchemaTable`]: crate::SchemaTable
+/// [`TableLimits`]: crate::TableLimits
 #[macro_export]
 macro_rules! schema_table {
     (schemas = $schemas:expr $(,)?) => {{
@@ -1122,7 +1135,7 @@ macro_rules! schema_table {
 /// `schemas = EXPR` is accepted as in [`schema_table!`].
 ///
 /// ```
-/// use postcard_schema::schema_table_bytes;
+/// use postcard_schema_table::schema_table_bytes;
 ///
 /// static SCHEMAS: &[u8] = &schema_table_bytes!(u8, Option<u8>);
 /// assert_eq!(SCHEMAS, [1, 2, 0, 1, 2, 2, 0x10, 0, 0]);
@@ -1132,14 +1145,14 @@ macro_rules! schema_table {
 /// large table, and `#![recursion_limit]` raised for deeply nested types:
 ///
 /// ```
-/// use postcard_schema::schema_table_bytes;
+/// use postcard_schema_table::schema_table_bytes;
 ///
 /// #[allow(long_running_const_eval)]
 /// static SCHEMAS: &[u8] = &schema_table_bytes!(u8, Option<u8>);
 /// # assert_eq!(SCHEMAS.len(), 9);
 /// ```
 ///
-/// [`SchemaTable`]: crate::table::SchemaTable
+/// [`SchemaTable`]: crate::SchemaTable
 /// [`schema_table!`]: crate::schema_table
 #[macro_export]
 macro_rules! schema_table_bytes {
@@ -1174,7 +1187,7 @@ macro_rules! schema_table_bytes {
 /// its other associated items shouldn't use those names.
 ///
 /// ```
-/// use postcard_schema::{impl_schema_table, schema_table_type, table::node::TableNode};
+/// use postcard_schema_table::{impl_schema_table, node::TableNode, schema_table_type};
 ///
 /// struct Helper;
 /// impl_schema_table!(Helper, Option<u8>, u8, Option<u8>);
@@ -1189,9 +1202,8 @@ macro_rules! schema_table_bytes {
 /// can in turn use the table, so a macro can build a type holding a table:
 ///
 /// ```
-/// use postcard_schema::{
-///     impl_schema_table, schema::DataModelType, schema_table_type, Schema,
-/// };
+/// use postcard_schema::{schema::DataModelType, Schema};
+/// use postcard_schema_table::{impl_schema_table, schema_table_type};
 ///
 /// struct Helper;
 /// impl Helper {
@@ -1205,7 +1217,7 @@ macro_rules! schema_table_bytes {
 /// assert_eq!(Helper::PAIR.1, [0, 1]);
 /// ```
 ///
-/// [`SchemaTable`]: crate::table::SchemaTable
+/// [`SchemaTable`]: crate::SchemaTable
 /// [`schema_table!`]: crate::schema_table
 /// [`schema_table_type!`]: crate::schema_table_type
 #[macro_export]
@@ -1217,27 +1229,27 @@ macro_rules! impl_schema_table {
         #[allow(dead_code)]
         impl $ty {
             #[doc(hidden)]
-            $vis const __PS_ROOTS: &'static [&'static $crate::schema::DataModelType] = $schemas;
+            $vis const __PS_ROOTS: &'static [&'static $crate::__private::schema::DataModelType] = $schemas;
             #[doc(hidden)]
-            $vis const __PS_MAX: $crate::table::TableLengths =
-                $crate::table::scratch_lengths($ty::__PS_ROOTS);
+            $vis const __PS_MAX: $crate::TableLengths =
+                $crate::scratch_lengths($ty::__PS_ROOTS);
             #[doc(hidden)]
-            $vis const __PS_SCRATCH: $crate::table::TableScratch<
+            $vis const __PS_SCRATCH: $crate::TableScratch<
                 { $ty::__PS_MAX.roots },
                 { $ty::__PS_MAX.nodes },
                 { $ty::__PS_MAX.children },
                 { $ty::__PS_MAX.variants },
                 { $ty::__PS_MAX.fields },
                 { $ty::__PS_MAX.names },
-            > = $crate::table::TableScratch::new::<
+            > = $crate::TableScratch::new::<
                 { $ty::__PS_MAX.interner_states() },
                 { $ty::__PS_MAX.interner_edges() },
             >($ty::__PS_ROOTS);
             #[doc(hidden)]
-            $vis const __PS_LEN: $crate::table::TableLengths = $ty::__PS_SCRATCH.lengths();
+            $vis const __PS_LEN: $crate::TableLengths = $ty::__PS_SCRATCH.lengths();
             /// The table of the schemas given to `impl_schema_table!`
             $vis const SCHEMA_TABLE: $crate::schema_table_type!($ty) =
-                $crate::table::SchemaTable::new(&$ty::__PS_SCRATCH);
+                $crate::SchemaTable::new(&$ty::__PS_SCRATCH);
             /// The node index of each schema given to `impl_schema_table!`
             $vis const SCHEMA_INPUTS: [u32; $ty::__PS_ROOTS.len()] =
                 $ty::__PS_SCRATCH.inputs();
@@ -1245,7 +1257,7 @@ macro_rules! impl_schema_table {
     };
     ($vis:vis $ty:ident, $($t:ty),+ $(,)?) => {
         $crate::impl_schema_table!(
-            $vis $ty, schemas = &[$(<$t as $crate::Schema>::SCHEMA),+]
+            $vis $ty, schemas = &[$(<$t as $crate::__private::Schema>::SCHEMA),+]
         );
     };
 }
@@ -1256,12 +1268,12 @@ macro_rules! impl_schema_table {
 /// used wherever a type can, including as a generic argument. `Type` can be a
 /// path, such as `module::Type`, if the consts are visible there.
 ///
-/// [`SchemaTable`]: crate::table::SchemaTable
+/// [`SchemaTable`]: crate::SchemaTable
 /// [`impl_schema_table!`]: crate::impl_schema_table
 #[macro_export]
 macro_rules! schema_table_type {
     ($($seg:ident)::+) => {
-        $crate::table::SchemaTable<
+        $crate::SchemaTable<
             { $($seg)::+::__PS_LEN.roots },
             { $($seg)::+::__PS_LEN.nodes },
             { $($seg)::+::__PS_LEN.children },
@@ -1285,7 +1297,7 @@ macro_rules! __schema_table_consts {
     };
     ($($ty:ty),+) => {
         $crate::__schema_table_consts!(
-            schemas = &[$(<$ty as $crate::Schema>::SCHEMA),+]
+            schemas = &[$(<$ty as $crate::__private::Schema>::SCHEMA),+]
         );
     };
 }
@@ -1451,5 +1463,5 @@ pub use owned::{OwnedSchemaTable, RawOwnedSchemaTable};
 pub mod node;
 mod schemas;
 
-#[cfg(all(test, feature = "derive", feature = "std"))]
+#[cfg(all(test, feature = "std"))]
 mod tests;

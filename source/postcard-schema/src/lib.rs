@@ -42,45 +42,10 @@
 //!
 //! ## Serializing Schemas
 //!
-//! One or more schemas can be sent over the wire as a [schema table](table).
+//! One or more schemas are sent over the wire as a schema table, which the
+//! [postcard-schema-table] crate builds, encodes, and decodes.
 //!
-//! Schema tables de-duplicate common fragments (sub types, strings, etc.), and
-//! implement the `Serialize` and `Schema` traits.
-//!
-//! The [`schema_table!`] macro can be used to build a schema table at compile
-//! time, and the [`schema_table_bytes!`] macro builds the schema table AND
-//! serializes it to its postcard encoding at compile time.
-//!
-//! With the `alloc` or `std` feature enabled, the [`OwnedSchemaTable`] can be
-//! `Deserialize`d from wire data, and turned back into an array of schemas
-//! using the [`OwnedSchemaTable::decode()`] method.
-//!
-//! ```rust
-//! # #[cfg(all(feature = "derive", feature = "std"))] {
-//! use postcard_schema::{
-//!     schema_table, schema_table_bytes, OwnedSchemaTable, Schema,
-//! };
-//!
-//! #[derive(Schema)]
-//! struct Read {
-//!     channel: u8,
-//! }
-//!
-//! // Built and serialized at compile time
-//! const BYTES: &[u8] = schema_table_bytes!(Read, Option<Read>).as_slice();
-//!
-//! // Built at compile time, serialized at runtime
-//! let bytes = postcard::to_vec(&schema_table!(Read, Option<Read>)).unwrap();
-//!
-//! // These match
-//! assert_eq!(BYTES, bytes);
-//!
-//! // Received, then checked and expanded, within the default limits
-//! let table: OwnedSchemaTable = postcard::from_bytes(&bytes).unwrap();
-//! let schemas = table.decode().unwrap();
-//! assert_eq!(schemas[0], Read::SCHEMA.into());
-//! # }
-//! ```
+//! [postcard-schema-table]: https://docs.rs/postcard-schema-table
 //!
 //! ## Verifying `Schema` implementations
 //!
@@ -117,11 +82,8 @@
 mod impls;
 pub mod key;
 pub mod schema;
-pub mod table;
 
 pub use key::{Item, Key, Options};
-#[cfg(any(feature = "std", feature = "alloc"))]
-pub use table::OwnedSchemaTable;
 #[cfg(any(feature = "std", feature = "alloc"))]
 pub mod verify;
 

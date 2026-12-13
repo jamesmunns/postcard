@@ -1,0 +1,56 @@
+[package]
+name = "postcard-schema-table"
+version = "1.0.0-rc.3"
+authors = ["James Munns <me@jamesmunns.com>"]
+edition = "2021"
+rust-version = "1.88"
+readme = "README.md"
+repository = "https://github.com/jamesmunns/postcard"
+description = "Flat, interned schema tables for sending postcard-schema schemas over the wire"
+license = "MIT OR Apache-2.0"
+categories = [
+    "embedded",
+    "no-std",
+]
+keywords = [
+    "serde",
+    "postcard",
+    "schema",
+]
+documentation = "https://docs.rs/postcard-schema-table/"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[dependencies.postcard-schema]
+version = "0.5.0-rc.3"
+path = "../postcard-schema"
+
+[dependencies.serde]
+version = "1.0"
+default-features = false
+features = ["derive"]
+
+[features]
+default = []
+alloc = ["postcard-schema/alloc", "serde/alloc"]
+std = ["alloc", "postcard-schema/std", "serde/std"]
+
+[dev-dependencies.postcard-schema]
+path = "../postcard-schema"
+version = "0.5.0-rc.3"
+features = ["derive", "std"]
+
+[dev-dependencies.postcard]
+path = "../postcard"
+version = "2.0.0-rc.3"
+features = ["alloc"]
+
+[dev-dependencies.serde]
+version = "1.0"
+features = ["derive"]
+
+[[test]]
+name = "verify_impls"
+required-features = ["std"]

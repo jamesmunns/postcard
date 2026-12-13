@@ -2,7 +2,7 @@
 //! can't use its own derive. `tests/verify_impls.rs` checks them.
 
 use super::{names, NameRef, SchemaTable, SchemaTableRef, TableField};
-use crate::{
+use postcard_schema::{
     schema::{Data, DataModelType as D, NamedField as F, Variant as V},
     Schema,
 };
@@ -175,7 +175,7 @@ mod owned {
         OwnedSchemaTable, OwnedTableData, OwnedTableNode, OwnedTableVariant, RawOwnedSchemaTable,
     };
     use super::{DATA, NODE, TABLE, VARIANT};
-    use crate::{schema::DataModelType as D, Schema};
+    use postcard_schema::{schema::DataModelType as D, Schema};
 
     impl Schema for OwnedSchemaTable {
         const SCHEMA: &'static D = TABLE;

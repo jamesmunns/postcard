@@ -5,7 +5,7 @@ use super::node::{
 use super::{
     ConstWriter, OwnedSchemaTable, RawOwnedSchemaTable, SchemaTable, SchemaTableRef, VERSION,
 };
-use crate::{schema::OwnedDataModelType, Schema};
+use postcard_schema::{schema::OwnedDataModelType, Schema};
 
 /// A const-built table, received
 fn received(t: SchemaTableRef<'_>) -> OwnedSchemaTable {
@@ -36,7 +36,6 @@ fn primitive() {
 }
 
 #[derive(Schema)]
-#[postcard(crate = crate)]
 #[allow(dead_code)]
 struct Pair(u8, bool);
 
@@ -80,7 +79,6 @@ fn dedups_nodes_and_lists() {
 }
 
 #[derive(Schema)]
-#[postcard(crate = crate)]
 #[allow(dead_code)]
 struct Bools(bool, bool);
 
@@ -150,7 +148,6 @@ fn arrays() {
 }
 
 #[derive(Schema)]
-#[postcard(crate = crate)]
 #[allow(dead_code)]
 struct Point {
     xy: u8,
@@ -158,7 +155,6 @@ struct Point {
 }
 
 #[derive(Schema)]
-#[postcard(crate = crate)]
 #[allow(dead_code)]
 enum Shape {
     Dot(Point),
@@ -236,7 +232,7 @@ fn roots_share_nodes() {
 
 #[test]
 fn max_len() {
-    let t = schema_table!(crate::max_len::MaxLenStr<'static, 16>);
+    let t = schema_table!(postcard_schema::max_len::MaxLenStr<'static, 16>);
     assert_eq!(t.nodes, [N::String { max_len: Some(16) }]);
 }
 
@@ -259,7 +255,6 @@ fn nested_lists() {
 fn in_a_static() {
     static T: SchemaTable<1, 2, 0, 0, 0, 3> = schema_table!(New);
     #[derive(Schema)]
-    #[postcard(crate = crate)]
     #[allow(dead_code)]
     struct New(u8);
     check(&T);
@@ -287,26 +282,27 @@ fn encoding() {
 struct ShortSeq;
 
 impl Schema for ShortSeq {
-    const SCHEMA: &'static crate::schema::DataModelType = &crate::schema::DataModelType::Seq {
-        element: u8::SCHEMA,
-        max_len: Some(4),
-    };
+    const SCHEMA: &'static postcard_schema::schema::DataModelType =
+        &postcard_schema::schema::DataModelType::Seq {
+            element: u8::SCHEMA,
+            max_len: Some(4),
+        };
 }
 
 /// A map of at most four `u8`s to `u8`s
 struct ShortMap;
 
 impl Schema for ShortMap {
-    const SCHEMA: &'static crate::schema::DataModelType = &crate::schema::DataModelType::Map {
-        key: u8::SCHEMA,
-        val: u8::SCHEMA,
-        max_len: Some(4),
-    };
+    const SCHEMA: &'static postcard_schema::schema::DataModelType =
+        &postcard_schema::schema::DataModelType::Map {
+            key: u8::SCHEMA,
+            val: u8::SCHEMA,
+            max_len: Some(4),
+        };
 }
 
 /// Every kind of type, and maximum lengths
 #[derive(Schema)]
-#[postcard(crate = crate)]
 #[allow(dead_code)]
 struct Kinds {
     a: bool,
@@ -324,8 +320,8 @@ struct Kinds {
     m: f64,
     n: char,
     o: String,
-    p: crate::max_len::MaxLenString<8>,
-    q: crate::max_len::MaxLenBytes<8>,
+    p: postcard_schema::max_len::MaxLenString<8>,
+    q: postcard_schema::max_len::MaxLenBytes<8>,
     r: Option<u8>,
     s: (),
     t: Vec<u8>,
@@ -342,58 +338,46 @@ struct Kinds {
 #[allow(dead_code)]
 mod near {
     pub mod one {
-        use crate::Schema;
+        use postcard_schema::Schema;
 
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct Ab;
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct N(pub u8);
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct T(pub u8, pub u8);
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct S {
             pub a: u8,
         }
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub enum E {
             X(u8),
         }
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub enum V {
             X,
         }
     }
 
     pub mod two {
-        use crate::Schema;
+        use postcard_schema::Schema;
 
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct A;
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct N(pub u16);
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct T(pub u8, pub u16);
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub struct S {
             pub a: u16,
         }
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub enum E {
             X(u16),
         }
         #[derive(Schema)]
-        #[postcard(crate = crate)]
         pub enum W {
             X,
         }
@@ -491,8 +475,8 @@ fn near_duplicates_are_kept_apart() {
         ShortSeq,
         std::collections::BTreeMap<u8, u8>,
         ShortMap,
-        crate::max_len::MaxLenString<4>,
-        crate::max_len::MaxLenString<8>,
+        postcard_schema::max_len::MaxLenString<4>,
+        postcard_schema::max_len::MaxLenString<8>,
         // array length
         [u8; 2],
         [u8; 3],
@@ -742,7 +726,7 @@ mod malformed {
     // schema[verify table.accept]
     #[test]
     fn accepts_any_valid_table() {
-        use crate::schema::OwnedDataModelType as T;
+        use postcard_schema::schema::OwnedDataModelType as T;
         let nodes = vec![
             // a repeated node
             O::U8,
@@ -766,7 +750,7 @@ mod malformed {
         t.roots = vec![3, 4, 6, 6];
         let unit = || T::Struct {
             name: "b".into(),
-            data: crate::schema::OwnedData::Unit,
+            data: postcard_schema::schema::OwnedData::Unit,
         };
         assert_eq!(
             t.decode_with_limits(&max_nodes(100)),
@@ -981,7 +965,7 @@ mod malformed {
     // schema[verify table.array]
     #[test]
     fn short_arrays() {
-        use crate::schema::OwnedDataModelType as T;
+        use postcard_schema::schema::OwnedDataModelType as T;
         let mut t = table(
             vec![
                 O::U8,
@@ -1226,7 +1210,7 @@ fn const_encoding_matches_postcard() {
 /// second. Searching the nodes for each new one instead takes minutes.
 #[test]
 fn runtime_builder_is_linear() {
-    use crate::schema::{OwnedData, OwnedNamedField};
+    use postcard_schema::schema::{OwnedData, OwnedNamedField};
     let fields: Vec<OwnedNamedField> = (0..200_000)
         .map(|i| OwnedNamedField {
             name: format!("field_{i}").into(),
@@ -1405,7 +1389,7 @@ fn discriminants() {
 
 #[test]
 fn indexed_inputs() {
-    use crate::schema::DataModelType;
+    use postcard_schema::schema::DataModelType;
 
     // Repeats share an index, and roots are still deduped.
     struct Repeats;

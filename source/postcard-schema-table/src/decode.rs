@@ -8,7 +8,7 @@ use alloc::{boxed::Box, vec, vec::Vec};
 use super::{
     NameRef, OwnedSchemaTable, OwnedTableData, OwnedTableNode, RawOwnedSchemaTable, VERSION,
 };
-use crate::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
+use postcard_schema::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
 
 /// Why a schema table was rejected
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl std::error::Error for TableError {}
 /// [billion laughs]: https://en.wikipedia.org/wiki/Billion_laughs_attack
 ///
 /// ```rust
-/// use postcard_schema::table::TableLimits;
+/// use postcard_schema_table::TableLimits;
 ///
 /// let mut limits = TableLimits::default();
 /// limits.max_nodes = 1 << 20;

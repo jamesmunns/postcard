@@ -18,7 +18,8 @@
 //! Each converts `From` its borrowed counterpart.
 //!
 //! Neither form implements serde's `Serialize` or `Deserialize`: a schema is
-//! sent as a [schema table](crate::table) instead.
+//! sent as a schema table instead, with the
+//! [postcard-schema-table](https://docs.rs/postcard-schema-table) crate.
 
 #[cfg(any(feature = "std", feature = "alloc"))]
 mod fmt;

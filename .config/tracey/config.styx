@@ -45,14 +45,14 @@ specs (
         name postcard-schema
         include (
           source/postcard-schema/src/key/hash.rs
-          source/postcard-schema/src/table.rs
-          source/postcard-schema/src/table/decode.rs
-          source/postcard-schema/src/table/encode.rs
-          source/postcard-schema/src/table/owned.rs
+          source/postcard-schema-table/src/lib.rs
+          source/postcard-schema-table/src/decode.rs
+          source/postcard-schema-table/src/encode.rs
+          source/postcard-schema-table/src/owned.rs
         )
         test_include (
           source/postcard-schema/src/key/hash/tests.rs
-          source/postcard-schema/src/table/tests.rs
+          source/postcard-schema-table/src/tests.rs
         )
       }
     )

@@ -16,7 +16,7 @@ use super::{
     to_u32, NameRef, SchemaTableRef, TableData, TableError, TableField, TableLimits, TableNode,
     TableVariant, VERSION,
 };
-use crate::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
+use postcard_schema::schema::{OwnedData, OwnedDataModelType, OwnedNamedField, OwnedVariant};
 
 /// An owned schema table, which may not be valid
 ///

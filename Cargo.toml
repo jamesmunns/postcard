@@ -9,4 +9,5 @@ members = [
     "source/postcard-heapless",
     "source/postcard-schema",
     "source/postcard-schema-legacy",
+    "source/postcard-schema-table",
 ]
