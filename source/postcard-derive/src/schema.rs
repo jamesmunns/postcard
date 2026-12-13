@@ -1,9 +1,25 @@
 use proc_macro2::{Span, TokenStream};
-use quote::{quote, quote_spanned};
+use quote::{ToTokens, quote, quote_spanned};
 use syn::{
     Data, DeriveInput, Fields, GenericParam, Generics, Path, Token, parse_quote,
     punctuated::Punctuated, spanned::Spanned,
 };
+
+/// allow-list of `#[serde(...)]` attributes that don't change what serde
+/// serializes (in postcard).
+///
+/// `default` and `alias` only matter when a field is missing or has another
+/// name, which can't happen in postcard, as fields are always present and
+/// unnamed on the wire.
+const IGNORED_SERDE_ATTRS: &[&str] = &[
+    "alias",
+    "borrow",
+    "bound",
+    "crate",
+    "default",
+    "deny_unknown_fields",
+    "expecting",
+];
 
 pub fn do_derive_schema(input: DeriveInput) -> syn::Result<TokenStream> {
     let span = input.span();
@@ -22,7 +38,7 @@ pub fn do_derive_schema(input: DeriveInput) -> syn::Result<TokenStream> {
     };
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
-    let rename = SerdeAttrs::parse(&input.attrs).rename;
+    let rename = SerdeAttrs::parse(&input.attrs, Place::ContainerOrVariant)?.rename;
     let ty = generator.generate_type(
         &input.data,
         span,
@@ -88,7 +104,7 @@ impl Generator {
         let postcard_schema = &self.postcard_schema;
         match data {
             Data::Struct(data) => {
-                let data = self.generate_struct(&data.fields);
+                let data = self.generate_struct(&data.fields)?;
                 Ok(quote! {
                     &#postcard_schema::schema::DataModelType::Struct{
                         name: #name,
@@ -97,12 +113,17 @@ impl Generator {
                 })
             }
             Data::Enum(data) => {
-                let variants = data.variants.iter().map(|v| {
-                    let rename = SerdeAttrs::parse(&v.attrs).rename;
-                    let name = rename.unwrap_or_else(|| v.ident.to_string());
-                    let data = self.generate_variants(&v.fields);
-                    quote! { #postcard_schema::schema::Variant { name: #name, data: #data } }
-                });
+                let variants = data
+                    .variants
+                    .iter()
+                    .map(|v| {
+                        reject_postcard_attrs(&v.attrs)?;
+                        let rename = SerdeAttrs::parse(&v.attrs, Place::ContainerOrVariant)?.rename;
+                        let name = rename.unwrap_or_else(|| v.ident.to_string());
+                        let data = self.generate_variants(&v.fields)?;
+                        Ok(quote! { #postcard_schema::schema::Variant { name: #name, data: #data } })
+                    })
+                    .collect::<syn::Result<Vec<_>>>()?;
 
                 Ok(quote! {
                     &#postcard_schema::schema::DataModelType::Enum {
@@ -118,78 +139,97 @@ impl Generator {
         }
     }
 
-    fn generate_struct(&self, fields: &Fields) -> TokenStream {
+    fn generate_struct(&self, fields: &Fields) -> syn::Result<TokenStream> {
         let postcard_schema = &self.postcard_schema;
         match fields {
             syn::Fields::Named(fields) => {
-                let fields = fields.named.iter().map(|f| self.generate_field(f));
-                quote! { #postcard_schema::schema::Data::Struct(&[
+                let fields = fields
+                    .named
+                    .iter()
+                    .map(|f| self.generate_field(f))
+                    .collect::<syn::Result<Vec<_>>>()?;
+                Ok(quote! { #postcard_schema::schema::Data::Struct(&[
                     #( #fields ),*
-                ]) }
+                ]) })
             }
             syn::Fields::Unnamed(fields) => {
                 if fields.unnamed.len() == 1 {
                     let f = &fields.unnamed[0];
-                    let inner = self.generate_field(f);
+                    let inner = self.generate_field(f)?;
 
-                    quote! { #postcard_schema::schema::Data::Newtype(#inner) }
+                    Ok(quote! { #postcard_schema::schema::Data::Newtype(#inner) })
                 } else {
-                    let fields = fields.unnamed.iter().map(|f| self.generate_field(f));
-                    quote! { #postcard_schema::schema::Data::Tuple(&[
+                    let fields = fields
+                        .unnamed
+                        .iter()
+                        .map(|f| self.generate_field(f))
+                        .collect::<syn::Result<Vec<_>>>()?;
+                    Ok(quote! { #postcard_schema::schema::Data::Tuple(&[
                         #( #fields ),*
-                    ]) }
+                    ]) })
                 }
             }
-            syn::Fields::Unit => {
-                quote! { #postcard_schema::schema::Data::Unit }
-            }
+            syn::Fields::Unit => Ok(quote! { #postcard_schema::schema::Data::Unit }),
         }
     }
 
-    fn generate_variants(&self, fields: &Fields) -> TokenStream {
+    fn generate_variants(&self, fields: &Fields) -> syn::Result<TokenStream> {
         let postcard_schema = &self.postcard_schema;
         match fields {
             syn::Fields::Named(fields) => {
-                let fields = fields.named.iter().map(|f| self.generate_field(f));
-                quote! { #postcard_schema::schema::Data::Struct(&[
+                let fields = fields
+                    .named
+                    .iter()
+                    .map(|f| self.generate_field(f))
+                    .collect::<syn::Result<Vec<_>>>()?;
+                Ok(quote! { #postcard_schema::schema::Data::Struct(&[
                     #( #fields ),*
-                ]) }
+                ]) })
             }
             syn::Fields::Unnamed(fields) => {
                 if fields.unnamed.len() == 1 {
                     let f = &fields.unnamed[0];
-                    let inner = self.generate_field(f);
+                    let inner = self.generate_field(f)?;
 
-                    quote! { #postcard_schema::schema::Data::Newtype(#inner) }
+                    Ok(quote! { #postcard_schema::schema::Data::Newtype(#inner) })
                 } else {
-                    let fields = fields.unnamed.iter().map(|f| self.generate_field(f));
-                    quote! { #postcard_schema::schema::Data::Tuple(&[
+                    let fields = fields
+                        .unnamed
+                        .iter()
+                        .map(|f| self.generate_field(f))
+                        .collect::<syn::Result<Vec<_>>>()?;
+                    Ok(quote! { #postcard_schema::schema::Data::Tuple(&[
                         #( #fields ),*
-                    ]) }
+                    ]) })
                 }
             }
-            syn::Fields::Unit => {
-                quote! { #postcard_schema::schema::Data::Unit }
-            }
+            syn::Fields::Unit => Ok(quote! { #postcard_schema::schema::Data::Unit }),
         }
     }
 
-    fn generate_field(&self, field: &syn::Field) -> TokenStream {
+    fn generate_field(&self, field: &syn::Field) -> syn::Result<TokenStream> {
         let postcard_schema = &self.postcard_schema;
         let ty = &field.ty;
-        let attrs = SerdeAttrs::parse(&field.attrs);
-        let schema = if attrs.with.as_deref() == Some("serde_bytes") {
+        reject_postcard_attrs(&field.attrs)?;
+        let attrs = SerdeAttrs::parse(&field.attrs, Place::Field)?;
+        if let Some(with_span) = attrs.custom_with {
+            return Err(syn::Error::new(
+                with_span,
+                "#[derive(Schema)] can't tell what this serializes as; implement `Schema` by hand",
+            ));
+        }
+        let schema = if attrs.serde_bytes {
             quote_spanned!(field.span()=> <#ty as #postcard_schema::__private::SerdeBytes>::SCHEMA)
         } else {
             quote_spanned!(field.span()=> <#ty as #postcard_schema::Schema>::SCHEMA)
         };
-        match &field.ident {
+        Ok(match &field.ident {
             None => schema,
             Some(name) => {
                 let name = attrs.rename.unwrap_or_else(|| name.to_string());
                 quote_spanned!(field.span()=> &#postcard_schema::schema::NamedField { name: #name, ty: #schema })
             }
-        }
+        })
     }
 
     /// Add a bound `T: Schema` to every type parameter T.
@@ -206,34 +246,77 @@ impl Generator {
     }
 }
 
+/// robo: Reject every `#[postcard(...)]` attribute. Variants and fields don't take any.
+fn reject_postcard_attrs(attrs: &[syn::Attribute]) -> syn::Result<()> {
+    for attr in attrs.iter().filter(|a| a.path().is_ident("postcard")) {
+        attr.parse_nested_meta(|meta| Err(meta.error("unsupported #[postcard] attribute")))?;
+    }
+    Ok(())
+}
+
+/// Where a `#[serde(...)]` attribute is located.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    ContainerOrVariant,
+    Field,
+}
+
 /// The parts of `#[serde(...)]` attributes that change a derived schema
 #[derive(Default)]
 struct SerdeAttrs {
     rename: Option<String>,
-    with: Option<String>,
+    /// The field has `#[serde(with = "serde_bytes")]`
+    serde_bytes: bool,
+    /// robo: The span of the field's `with`, `serialize_with` or
+    /// `deserialize_with` value, unless it's `with = "serde_bytes"`
+    custom_with: Option<Span>,
 }
 
 impl SerdeAttrs {
-    fn parse(attrs: &[syn::Attribute]) -> Self {
+    fn parse(attrs: &[syn::Attribute], place: Place) -> syn::Result<Self> {
         let mut out = Self::default();
         for attr in attrs.iter().filter(|a| a.path().is_ident("serde")) {
-            // Parsing a serde attribute should not fail; if it does, we don't care about the attribute
-            let _: syn::Result<()> = attr.parse_nested_meta(|meta| {
+            attr.parse_nested_meta(|meta| {
                 // #[serde(rename = "name")]
                 if meta.path.is_ident("rename") && meta.input.peek(Token![=]) {
                     out.rename = Some(meta.value()?.parse::<syn::LitStr>()?.value());
                     return Ok(());
                 }
-                // #[serde(with = "module")]
-                if meta.path.is_ident("with") && meta.input.peek(Token![=]) {
-                    out.with = Some(meta.value()?.parse::<syn::LitStr>()?.value());
+                // #[serde(with = "...")], #[serde(serialize_with = "...")] and
+                // #[serde(deserialize_with = "...")] on a field
+                let is_with = meta.path.is_ident("with");
+                let is_any_with = is_with
+                    || meta.path.is_ident("serialize_with")
+                    || meta.path.is_ident("deserialize_with");
+                if place == Place::Field && is_any_with && meta.input.peek(Token![=]) {
+                    let path = meta.value()?.parse::<syn::LitStr>()?;
+                    if is_with && path.value() == "serde_bytes" {
+                        out.serde_bytes = true;
+                    } else {
+                        // robo: `generate_field` rejects this.
+                        out.custom_with.get_or_insert(path.span());
+                    }
                     return Ok(());
                 }
-                // Skip anything else, so the attributes after it are still read.
-                skip_meta(&meta)
-            });
+                if IGNORED_SERDE_ATTRS
+                    .iter()
+                    .any(|name| meta.path.is_ident(name))
+                {
+                    return skip_meta(&meta);
+                }
+                let name = meta.path.to_token_stream();
+                let args = if meta.input.peek(syn::token::Paren) {
+                    "(...)"
+                } else {
+                    ""
+                };
+                Err(meta.error(format!(
+                    "#[derive(Schema)] does not support #[serde({name}{args})]; \
+                     implement `Schema` by hand"
+                )))
+            })?;
         }
-        out
+        Ok(out)
     }
 }
 
@@ -242,8 +325,9 @@ fn skip_meta(meta: &syn::meta::ParseNestedMeta) -> syn::Result<()> {
     if meta.input.peek(Token![=]) {
         meta.value()?.parse::<syn::Expr>()?;
     } else if meta.input.peek(syn::token::Paren) {
-        let _content;
-        syn::parenthesized!(_content in meta.input);
+        let content;
+        syn::parenthesized!(content in meta.input);
+        content.parse::<TokenStream>()?;
     }
     Ok(())
 }

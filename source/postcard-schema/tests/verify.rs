@@ -155,11 +155,29 @@ fn max_len() {
     );
 }
 
-#[derive(Schema, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Skips {
     a: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
     b: Option<u8>,
+}
+
+// `#[derive(Schema)]` rejects `skip_serializing_if`, so this is the schema it
+// would derive without the attribute.
+impl Schema for Skips {
+    const SCHEMA: &'static DataModelType = &DataModelType::Struct {
+        name: "Skips",
+        data: Data::Struct(&[
+            &NamedField {
+                name: "a",
+                ty: u8::SCHEMA,
+            },
+            &NamedField {
+                name: "b",
+                ty: <Option<u8>>::SCHEMA,
+            },
+        ]),
+    };
 }
 
 #[test]

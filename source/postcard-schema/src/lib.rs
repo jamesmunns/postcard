@@ -183,6 +183,39 @@ pub mod max_len {
 /// serializes them as bytes. This works for `[u8]`, `[u8; N]`, `Vec<u8>`, and
 /// references, `Box`es, `Cow`s and `Option`s of these.
 ///
+/// ## Other `#[serde(...)]` attributes
+///
+/// These attributes don't change what serde serializes, so the derive accepts
+/// and ignores them: `alias`, `borrow`, `bound`, `crate`, `default`,
+/// `deny_unknown_fields` and `expecting`.
+///
+/// Any other `#[serde(...)]` attribute is a compile error, as the derived
+/// schema wouldn't match what serde writes. That includes `rename_all`,
+/// `transparent`, `flatten`, `skip`, `untagged`, `serialize_with`,
+/// `deserialize_with` and `with` (apart from `with = "serde_bytes"`). Implement
+/// [`Schema`] by hand for these types.
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// #[serde(rename_all = "camelCase")]
+/// struct Point {
+///     x_pos: i32,
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Point {
+///     x: i32,
+///     #[serde(skip)]
+///     y: i32,
+/// }
+/// ```
+///
 /// ## `#[postcard(crate = ...)]`
 ///
 /// The `#[postcard(crate = ...)]` attribute can be used to specify a path to the `postcard_schema`
@@ -222,6 +255,19 @@ pub mod max_len {
 /// }
 ///
 /// Foo::<NoSchema, u8>::SCHEMA;
+/// ```
+///
+/// Any other `#[postcard(...)]` attribute is a compile error, on the container,
+/// a variant, or a field.
+///
+/// ```compile_fail
+/// use postcard_schema::Schema;
+///
+/// #[derive(Schema)]
+/// struct Point {
+///     #[postcard(bogus)]
+///     x: i32,
+/// }
 /// ```
 #[cfg(feature = "derive")]
 pub use postcard_derive::Schema;

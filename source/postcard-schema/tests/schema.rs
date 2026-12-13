@@ -489,9 +489,9 @@ fn max_size_overflow() {
 struct RenameAfterOthers {
     #[serde(default, rename = "a'")]
     a: u8,
-    #[serde(skip_serializing_if = "Option::is_none", rename = "b'")]
+    #[serde(alias = "x", rename = "b'")]
     b: Option<u8>,
-    #[serde(rename(serialize = "x"), rename = "c'")]
+    #[serde(bound(serialize = ""), rename = "c'")]
     c: u8,
 }
 
