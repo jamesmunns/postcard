@@ -1442,6 +1442,7 @@ mod decode;
 #[cfg(any(feature = "std", feature = "alloc"))]
 pub use decode::{TableError, TableLimits};
 mod encode;
+pub use encode::ConstWriter;
 mod intern;
 #[cfg(any(feature = "std", feature = "alloc"))]
 mod owned;
