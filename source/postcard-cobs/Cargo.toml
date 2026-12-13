@@ -24,11 +24,11 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies]
-postcard = { version = "2.0.0-rc.3", path = "../postcard", default-features = false }
+postcard = { version = "2.0.0-rc.5", path = "../postcard", default-features = false }
 serde_core = { version = "1.0.228", default-features = false }
 
 [dependencies.postcard-schema]
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 path = "../postcard-schema"
 optional = true
 default-features = false
@@ -38,5 +38,5 @@ alloc = ["postcard/alloc"]
 postcard-schema-v1 = ["dep:postcard-schema"]
 
 [dev-dependencies]
-postcard-schema = { version = "1.0.0-rc.3", path = "../postcard-schema", features = ["derive"] }
+postcard-schema = { version = "1.0.0-rc.5", path = "../postcard-schema", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }

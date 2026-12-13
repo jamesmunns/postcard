@@ -1,6 +1,6 @@
 [package]
 name = "postcard-schema-table"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 authors = ["James Munns <me@jamesmunns.com>"]
 edition = "2021"
 rust-version = "1.88"
@@ -24,7 +24,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies.postcard-schema]
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 path = "../postcard-schema"
 
 [dependencies.serde]
@@ -39,12 +39,12 @@ std = ["alloc", "postcard-schema/std", "serde/std"]
 
 [dev-dependencies.postcard-schema]
 path = "../postcard-schema"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 features = ["derive", "std"]
 
 [dev-dependencies.postcard]
 path = "../postcard"
-version = "2.0.0-rc.3"
+version = "2.0.0-rc.5"
 features = ["alloc"]
 
 [dev-dependencies.serde]

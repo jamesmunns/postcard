@@ -1,6 +1,6 @@
 [package]
 name = "postcard-schema-legacy"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 authors = ["James Munns <me@jamesmunns.com>"]
 edition = "2021"
 rust-version = "1.88"
@@ -24,7 +24,7 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dependencies.postcard-schema]
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 path = "../postcard-schema"
 
 [dependencies.postcard-schema_v0_2]
@@ -52,7 +52,7 @@ schema-ng-v0_4 = ["std", "dep:postcard-schema-ng_v0_4"]
 
 [dev-dependencies.postcard-schema]
 path = "../postcard-schema"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.5"
 features = [
     "derive",
     "std",
