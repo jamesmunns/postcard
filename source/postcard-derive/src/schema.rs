@@ -27,7 +27,8 @@ pub fn do_derive_schema(input: DeriveInput) -> syn::Result<TokenStream> {
 
     let mut generator = Generator::new(&input)?;
 
-    // Add a bound `T: Schema` to every type parameter T unless overridden by `#[postcard(bound = "...")]`
+    // Add a bound `T: Schema` to every type parameter T unless overridden by
+    // `#[postcard(bound = "...")]`
     let generics = match generator.bound.take() {
         Some(bounds) => {
             let mut generics = input.generics;
@@ -71,7 +72,7 @@ impl Generator {
         for attr in &input.attrs {
             if attr.path().is_ident("postcard") {
                 attr.parse_nested_meta(|meta| {
-                    // #[postcard(crate = path::to::postcard)]
+                    // #[postcard(crate = path::to::postcard_schema)]
                     if meta.path.is_ident("crate") {
                         generator.postcard_schema = meta.value()?.parse()?;
                         return Ok(());
@@ -312,6 +313,8 @@ struct SerdeAttrs {
 }
 
 impl SerdeAttrs {
+    /// Read the `#[serde(...)]` attributes that change the schema, and reject
+    /// any that the derive can't describe.
     fn parse(attrs: &[syn::Attribute], place: Place) -> syn::Result<Self> {
         let mut out = Self::default();
         for attr in attrs.iter().filter(|a| a.path().is_ident("serde")) {

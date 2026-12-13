@@ -172,9 +172,11 @@ pub mod max_len {
 ///
 /// ## `#[serde(rename = "name")]`
 ///
-/// The names of fields, containers, and variants in derived schemas respect `#[serde(rename = "name")]`
-/// attributes. Note that this does not include variants like `#[serde(rename(serialize = "ser_name"))]`
-/// or `#[serde(rename_all = "...")]`.
+/// The names of fields, containers, and variants in derived schemas respect
+/// `#[serde(rename = "name")]` attributes.
+///
+/// Other forms of renaming, such as `#[serde(rename(serialize = "ser_name"))]`
+/// or `#[serde(rename_all = "...")]`, are compile errors.
 ///
 /// ## `#[serde(with = "serde_bytes")]`
 ///
@@ -270,9 +272,10 @@ pub mod max_len {
 ///
 /// ## `#[postcard(crate = ...)]`
 ///
-/// The `#[postcard(crate = ...)]` attribute can be used to specify a path to the `postcard_schema`
-/// crate instance to use when referring to [`Schema`] and [schema types](schema) from generated
-/// code. This is normally only applicable when invoking re-exported derives from a different crate.
+/// The `#[postcard(crate = ...)]` attribute can be used to specify a path to
+/// the `postcard_schema` crate instance to use when referring to [`Schema`]
+/// and [schema types](schema) from generated code. This is normally only
+/// applicable when invoking re-exported derives from a different crate.
 ///
 /// ```
 /// # use postcard_schema::Schema;
@@ -288,8 +291,9 @@ pub mod max_len {
 ///
 /// ## `#[postcard(bound = ...)]`
 ///
-/// The `#[postcard(bound = ...)]` attribute can be used to overwrite the default bounds when
-/// deriving [`Schema`]. The default bounds are `T: Schema` for each type parameter `T`.
+/// The `#[postcard(bound = ...)]` attribute can be used to overwrite the
+/// default bounds when deriving [`Schema`]. The default bounds are `T: Schema`
+/// for each type parameter `T`.
 ///
 /// ```
 /// # use postcard_schema::Schema;
