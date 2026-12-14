@@ -33,7 +33,7 @@ were sponsored by Mozilla Corporation.
 All signed and unsigned integers larger than eight bits are encoded using a `varint`.
 This includes the length of array slices, as well as the discriminant of `enums`.
 
-For more information, see the varint requirements of the wire specification, starting at [`postcard[atom.varint.encoding.continuation]`](https://postcard.rs/wire/1.1/spec.html#atom.varint.encoding.continuation).
+For more information, see the varint requirements of the wire specification, starting at [`postcard[atom.varint.encoding.continuation]`](https://postcard.rs/wire/1.1/spec.html#atoms--varint-encoded-integers).
 
 ## Example - Serialization/Deserialization
 
