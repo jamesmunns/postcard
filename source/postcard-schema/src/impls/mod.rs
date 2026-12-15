@@ -57,6 +57,10 @@ pub mod nalgebra_v0_33;
 #[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_34")))]
 pub mod nalgebra_v0_34;
 
+#[cfg(feature = "nalgebra-v0_35")]
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+pub mod nalgebra_v0_35;
+
 #[cfg(feature = "num-complex-v0_4")]
 #[cfg_attr(docsrs, doc(cfg(feature = "num-complex-v0_4")))]
 pub mod num_complex_v0_4;
