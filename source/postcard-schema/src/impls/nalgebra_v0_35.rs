@@ -1,0 +1,79 @@
+//! Implementations of the [`Schema`] trait for the `nalgebra` crate v0.35
+
+use crate::{
+    schema::{Data, DataModelType, NamedField},
+    Schema,
+};
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T, const R: usize, const C: usize, S> Schema
+    for nalgebra_v0_35::Matrix<T, nalgebra_v0_35::Const<R>, nalgebra_v0_35::Const<C>, S>
+where
+    T: Schema + nalgebra_v0_35::Scalar,
+    S: nalgebra_v0_35::base::storage::Storage<
+        T,
+        nalgebra_v0_35::Const<R>,
+        nalgebra_v0_35::Const<C>,
+    >,
+{
+    const SCHEMA: &'static DataModelType = &DataModelType::Tuple(flatten(&[[T::SCHEMA; R]; C]));
+}
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T: Schema> Schema for nalgebra_v0_35::Unit<T> {
+    const SCHEMA: &'static DataModelType = T::SCHEMA;
+}
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T: Schema + nalgebra_v0_35::Scalar> Schema for nalgebra_v0_35::Quaternion<T> {
+    const SCHEMA: &'static DataModelType = nalgebra_v0_35::Vector4::<T>::SCHEMA;
+}
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T, const D: usize> Schema for nalgebra_v0_35::Point<T, D>
+where
+    T: Schema + nalgebra_v0_35::Scalar,
+{
+    const SCHEMA: &'static DataModelType = nalgebra_v0_35::SVector::<T, D>::SCHEMA;
+}
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T: Schema + nalgebra_v0_35::Scalar, const D: usize> Schema
+    for nalgebra_v0_35::Translation<T, D>
+{
+    const SCHEMA: &'static DataModelType = nalgebra_v0_35::SVector::<T, D>::SCHEMA;
+}
+
+#[cfg_attr(docsrs, doc(cfg(feature = "nalgebra-v0_35")))]
+impl<T: Schema + nalgebra_v0_35::Scalar, R: Schema, const D: usize> Schema
+    for nalgebra_v0_35::Isometry<T, R, D>
+{
+    const SCHEMA: &'static DataModelType = &DataModelType::structure(
+        "Isometry",
+        Data::Struct(&[
+            &NamedField::new("rotation", R::SCHEMA),
+            &NamedField::new("translation", nalgebra_v0_35::Translation::<T, D>::SCHEMA),
+        ]),
+    );
+}
+
+/// Const version of the const-unstable [`<[[T; N]]>::as_flattened()`]
+const fn flatten<T, const N: usize>(slice: &[[T; N]]) -> &[T] {
+    const {
+        assert!(size_of::<T>() != 0);
+    }
+    // SAFETY: `self.len() * N` cannot overflow because `self` is
+    // already in the address space.
+    let len = unsafe { slice.len().unchecked_mul(N) };
+    // SAFETY: `[T]` is layout-identical to `[T; N]`
+    unsafe { core::slice::from_raw_parts(slice.as_ptr().cast(), len) }
+}
+
+/// nalgebra serializes a matrix in column-major order, as its schema a flat
+/// array) assumes
+#[test]
+fn smoke() {
+    let x = nalgebra_v0_35::SMatrix::<u8, 3, 3>::new(1, 2, 3, 4, 5, 6, 7, 8, 9);
+    let y = postcard::to_vec(&x).unwrap();
+    assert_eq!(&[1, 4, 7, 2, 5, 8, 3, 6, 9], y.as_slice());
+}

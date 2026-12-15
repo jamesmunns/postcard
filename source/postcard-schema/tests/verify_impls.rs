@@ -330,6 +330,30 @@ fn feature_types() {
         );
         r.check("na 0.34 Complex", na::Complex::new(1.0f32, 2.0));
     }
+
+    #[cfg(feature = "nalgebra-v0_35")]
+    {
+        use nalgebra_v0_35 as na;
+        r.check("na 0.35 Matrix2x3", na::Matrix2x3::new(1u8, 2, 3, 4, 5, 6));
+        r.check("na 0.35 Point3", na::Point3::new(1u8, 2, 3));
+        r.check(
+            "na 0.35 Quaternion",
+            na::Quaternion::new(1.0f32, 2.0, 3.0, 4.0),
+        );
+        r.check(
+            "na 0.35 UnitQuaternion",
+            na::Unit::new_unchecked(na::Quaternion::new(1.0f32, 0.0, 0.0, 0.0)),
+        );
+        r.check("na 0.35 Translation3", na::Translation3::new(1u8, 2, 3));
+        r.check(
+            "na 0.35 Isometry3",
+            na::Isometry3 {
+                rotation: na::Unit::new_unchecked(na::Quaternion::new(1.0f32, 0.0, 0.0, 0.0)),
+                translation: na::Translation3::new(1.0f32, 2.0, 3.0),
+            },
+        );
+        r.check("na 0.35 Complex", na::Complex::new(1.0f32, 2.0));
+    }
     #[cfg(feature = "num-complex-v0_4")]
     r.check("Complex", num_complex_v0_4::Complex::new(1u8, 2));
     #[cfg(feature = "serde-big-array-v0_5")]

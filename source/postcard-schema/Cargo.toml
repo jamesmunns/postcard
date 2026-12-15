@@ -3,7 +3,7 @@ name = "postcard-schema"
 version = "1.0.0-rc.5"
 authors = ["James Munns <me@jamesmunns.com>"]
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.89"
 readme = "README.md"
 repository = "https://github.com/jamesmunns/postcard"
 description = "Reflection-like schemas for postcard types"
@@ -72,6 +72,12 @@ default-features = false
 [dependencies.nalgebra_v0_34]
 package = "nalgebra"
 version = "0.34.1"
+optional = true
+default-features = false
+
+[dependencies.nalgebra_v0_35]
+package = "nalgebra"
+version = "0.35.0"
 optional = true
 default-features = false
 
@@ -157,6 +163,12 @@ features = ["serde-serialize-no-std"]
 [dev-dependencies.nalgebra_v0_34]
 package = "nalgebra"
 version = "0.34.1"
+default-features = false
+features = ["serde-serialize-no-std"]
+
+[dev-dependencies.nalgebra_v0_35]
+package = "nalgebra"
+version = "0.35.0"
 default-features = false
 features = ["serde-serialize-no-std"]
 
@@ -254,6 +266,7 @@ indexmap-v2_0 = ["dep:indexmap_v2_0"]
 log-v0_4 = ["dep:log_v0_4"]
 nalgebra-v0_33 = ["dep:nalgebra_v0_33", "num-complex-v0_4"]
 nalgebra-v0_34 = ["dep:nalgebra_v0_34", "num-complex-v0_4"]
+nalgebra-v0_35 = ["dep:nalgebra_v0_35", "num-complex-v0_4"]
 num-complex-v0_4 = ["dep:num_complex_v0_4"]
 serde-big-array-v0_5 = ["dep:serde-big-array_v0_5"]
 uom-v0_37 = ["dep:uom_v0_37"]
