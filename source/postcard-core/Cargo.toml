@@ -1,9 +1,9 @@
 [package]
 name = "postcard-core"
-version = "1.0.0-rc.5"
+version = "1.0.0-rc.6"
 authors = ["James Munns <james@onevariable.com>"]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 readme = "README.md"
 repository = "https://github.com/jamesmunns/postcard"
 description = "A no_std compatible message library for Rust"

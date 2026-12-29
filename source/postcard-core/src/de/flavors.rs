@@ -23,6 +23,15 @@ impl<'de> Slice<'de> {
             _pl: PhantomData,
         }
     }
+
+    /// The number of remaining unconsumed bytes
+    #[inline]
+    fn remaining(&self) -> usize {
+        // SAFETY: `cursor` and `end` always point into or one past the end of the
+        // same slice, and `cursor` is never moved past `end`. The offset is always
+        // in bounds and non-negative.
+        unsafe { self.end.offset_from_unsigned(self.cursor) }
+    }
 }
 
 impl<'de> Flavor<'de> for Slice<'de> {
@@ -48,13 +57,13 @@ impl<'de> Flavor<'de> for Slice<'de> {
 
     #[inline]
     fn size_hint(&self) -> Option<usize> {
-        Some((self.end as usize) - (self.cursor as usize))
+        Some(self.remaining())
     }
 
     // postcard[impl conformance.decode.truncated]
     #[inline]
     fn try_take_n(&mut self, ct: usize) -> Result<&'de [u8], Self::PopError> {
-        let remain = (self.end as usize) - (self.cursor as usize);
+        let remain = self.remaining();
         if remain < ct {
             Err(UnexpectedEnd)
         } else {
@@ -70,7 +79,7 @@ impl<'de> Flavor<'de> for Slice<'de> {
 
     /// Return the remaining (unused) bytes in the Deserializer
     fn finalize(self) -> Result<&'de [u8], core::convert::Infallible> {
-        let remain = (self.end as usize) - (self.cursor as usize);
+        let remain = self.remaining();
         // SAFETY: `self.cursor` is valid for `remain` elements
         unsafe { Ok(core::slice::from_raw_parts(self.cursor, remain)) }
     }

@@ -1,6 +1,6 @@
 [package]
 name = "postcard-schema"
-version = "1.0.0-rc.5"
+version = "1.0.0-rc.6"
 authors = ["James Munns <me@jamesmunns.com>"]
 edition = "2021"
 rust-version = "1.89"
@@ -24,7 +24,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 [dependencies]
 
 [dependencies.postcard-core]
-version = "1.0.0-rc.5"
+version = "1.0.0-rc.6"
 path = "../postcard-core"
 
 [dependencies.serde]
@@ -127,7 +127,7 @@ features = ["si", "f32", "f64"]
 
 [dependencies.postcard-derive]
 path = "../postcard-derive"
-version = "=0.4.0-rc.5"
+version = "=0.4.0-rc.6"
 optional = true
 
 [dependencies.defmt]
@@ -151,7 +151,7 @@ features = ["rc"]
 
 [dev-dependencies.postcard]
 path = "../postcard"
-version = "2.0.0-rc.5"
+version = "2.0.0-rc.6"
 features = ["alloc"]
 
 [dev-dependencies.nalgebra_v0_33]
